@@ -1,0 +1,245 @@
+package app.nightstand.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+const val APPLE_MUSIC_PACKAGE = "com.apple.android.music"
+const val ANY_PLAYER = "*"
+
+enum class NightMode(val label: String) { OFF("Off"), AUTO("Auto"), SCHEDULE("Schedule"), ALWAYS("Always") }
+
+enum class ClockFace(val label: String) {
+    DIGITAL("Digital"),
+    ANALOG("Analog"),
+    WORLD("World"),
+    SOLAR("Solar"),
+    FLOAT("Float"),
+}
+
+enum class WidgetKind(val label: String) {
+    CLOCK("Clock"),
+    MUSIC("Now Playing"),
+    CALENDAR("Calendar"),
+    UP_NEXT("Up Next"),
+    WEATHER("Weather"),
+    PHOTO("Photos"),
+    BATTERY("Battery"),
+    ALARM("Alarm"),
+    WORLD_CLOCK("World Clock"),
+    DATE("Date & Moon"),
+    HOME("Home"),
+}
+
+const val GOOGLE_HOME_PACKAGE = "com.google.android.apps.chromecast.app"
+
+/** Where the photo frame gets its pictures. */
+enum class PhotoSource(val label: String) { PHONE("Phone albums"), PICKED("Google Photos") }
+
+enum class TimeFormat(val label: String) { SYSTEM("System"), H12("12-hour"), H24("24-hour") }
+
+data class StandbySettings(
+    // Behaviour
+    val enabled: Boolean = true,
+    val launchDelaySec: Int = 2,
+    val launchWhenUnlocked: Boolean = false,
+    val keepScreenOn: Boolean = true,
+    val exitOnUnplug: Boolean = true,
+    val exitOnPortrait: Boolean = true,
+    // Display
+    val nightMode: NightMode = NightMode.AUTO,
+    val nightSensitivity: Int = 1,
+    val nightStartMinutes: Int = 22 * 60,
+    val nightEndMinutes: Int = 7 * 60,
+    val dimAtNight: Boolean = true,
+    val nightBrightness: Float = 0.05f,
+    val burnInProtection: Boolean = true,
+    val showNotifications: Boolean = true,
+    val notificationPreviews: Boolean = false,
+    val timeFormat: TimeFormat = TimeFormat.SYSTEM,
+    // Now playing
+    val autoNowPlaying: Boolean = true,
+    val preferredPlayer: String = APPLE_MUSIC_PACKAGE,
+    /** Look up lyrics for the song that's playing. */
+    val lyrics: Boolean = true,
+    /** Now Playing shows the lyrics (rather than the big controls) when there are some. */
+    val lyricsOpen: Boolean = true,
+    // Widgets
+    val leftStack: List<WidgetKind> = listOf(
+        WidgetKind.CLOCK, WidgetKind.WORLD_CLOCK, WidgetKind.DATE, WidgetKind.BATTERY, WidgetKind.ALARM,
+    ),
+    val rightStack: List<WidgetKind> = listOf(
+        WidgetKind.MUSIC, WidgetKind.CALENDAR, WidgetKind.WEATHER, WidgetKind.UP_NEXT, WidgetKind.HOME, WidgetKind.PHOTO,
+    ),
+    val smartRotate: Boolean = true,
+    /** Google Home devices shown on the Home widget, in order. Empty: the first few, automatically. */
+    val homeDevices: List<String> = emptyList(),
+    // Views
+    val lastPage: Int = 0,
+    val clockFace: ClockFace = ClockFace.DIGITAL,
+    val clockColors: Map<ClockFace, Int> = emptyMap(),
+    // Photos
+    /** PHONE: albums on the phone. PICKED: photos chosen from Google Photos (copied into the app). */
+    val photoSource: PhotoSource = PhotoSource.PHONE,
+    val photoAlbums: Set<String> = emptySet(),
+    val photoIntervalSec: Int = 20,
+    // Weather
+    val weatherUseDeviceLocation: Boolean = true,
+    val weatherPlace: String = "",
+    val weatherLat: Double = Double.NaN,
+    val weatherLon: Double = Double.NaN,
+    val fahrenheit: Boolean = false,
+    // World clock
+    val worldCities: List<String> = listOf("London", "New York", "Tokyo", "Sydney"),
+) {
+    fun colorIndex(face: ClockFace): Int = clockColors[face] ?: when (face) {
+        ClockFace.DIGITAL -> 0
+        ClockFace.ANALOG -> 2
+        ClockFace.WORLD -> 6
+        ClockFace.SOLAR -> 0
+        ClockFace.FLOAT -> 0
+    }
+
+    val hasManualLocation: Boolean get() = !weatherLat.isNaN() && !weatherLon.isNaN()
+}
+
+/** Settings live in SharedPreferences; the StateFlow is the single source of truth in-process. */
+object SettingsStore {
+    private const val PREFS = "nightstand_settings"
+    private lateinit var prefs: SharedPreferences
+    private val _flow = MutableStateFlow(StandbySettings())
+    val flow: StateFlow<StandbySettings> = _flow.asStateFlow()
+    val current: StandbySettings get() = _flow.value
+
+    fun init(context: Context) {
+        if (::prefs.isInitialized) return
+        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        _flow.value = read(prefs)
+        // Version 1.1 added the Home widget: put it in the right stack once, for people who
+        // already had their stacks saved.
+        if (prefs.contains("right_stack") && !prefs.getBoolean("home_widget_added", false)) {
+            val s = _flow.value
+            if (WidgetKind.HOME !in s.leftStack && WidgetKind.HOME !in s.rightStack) {
+                _flow.value = s.copy(rightStack = s.rightStack + WidgetKind.HOME)
+            }
+            write(_flow.value)
+        }
+    }
+
+    @Synchronized
+    fun update(transform: (StandbySettings) -> StandbySettings) {
+        val old = _flow.value
+        val new = transform(old)
+        if (new == old) return
+        _flow.value = new
+        if (::prefs.isInitialized) write(new)
+    }
+
+    private inline fun <reified T : Enum<T>> SharedPreferences.enumOf(key: String, default: T): T {
+        val name = getString(key, null) ?: return default
+        return enumValues<T>().firstOrNull { it.name == name } ?: default
+    }
+
+    private inline fun <reified T : Enum<T>> SharedPreferences.enumListOf(key: String, default: List<T>): List<T> {
+        val raw = getString(key, null) ?: return default
+        if (raw.isBlank()) return emptyList()
+        return raw.split(',').mapNotNull { n -> enumValues<T>().firstOrNull { it.name == n } }.distinct()
+    }
+
+    private fun SharedPreferences.double(key: String): Double =
+        java.lang.Double.longBitsToDouble(getLong(key, java.lang.Double.doubleToRawLongBits(Double.NaN)))
+
+    private fun read(p: SharedPreferences): StandbySettings {
+        val d = StandbySettings()
+        val colors = ClockFace.entries.mapNotNull { face ->
+            val key = "color_${face.name}"
+            if (p.contains(key)) face to p.getInt(key, 0) else null
+        }.toMap()
+        return StandbySettings(
+            enabled = p.getBoolean("enabled", d.enabled),
+            launchDelaySec = p.getInt("launch_delay", d.launchDelaySec),
+            launchWhenUnlocked = p.getBoolean("launch_unlocked", d.launchWhenUnlocked),
+            keepScreenOn = p.getBoolean("keep_screen_on", d.keepScreenOn),
+            exitOnUnplug = p.getBoolean("exit_unplug", d.exitOnUnplug),
+            exitOnPortrait = p.getBoolean("exit_portrait", d.exitOnPortrait),
+            nightMode = p.enumOf("night_mode", d.nightMode),
+            nightSensitivity = p.getInt("night_sensitivity", d.nightSensitivity),
+            nightStartMinutes = p.getInt("night_start", d.nightStartMinutes),
+            nightEndMinutes = p.getInt("night_end", d.nightEndMinutes),
+            dimAtNight = p.getBoolean("dim_night", d.dimAtNight),
+            nightBrightness = p.getFloat("night_brightness", d.nightBrightness),
+            burnInProtection = p.getBoolean("burn_in", d.burnInProtection),
+            showNotifications = p.getBoolean("show_notifications", d.showNotifications),
+            notificationPreviews = p.getBoolean("notification_previews", d.notificationPreviews),
+            timeFormat = p.enumOf("time_format", d.timeFormat),
+            autoNowPlaying = p.getBoolean("auto_now_playing", d.autoNowPlaying),
+            preferredPlayer = p.getString("preferred_player", d.preferredPlayer) ?: d.preferredPlayer,
+            lyrics = p.getBoolean("lyrics", d.lyrics),
+            lyricsOpen = p.getBoolean("lyrics_open", d.lyricsOpen),
+            leftStack = p.enumListOf("left_stack", d.leftStack),
+            rightStack = p.enumListOf("right_stack", d.rightStack),
+            smartRotate = p.getBoolean("smart_rotate", d.smartRotate),
+            homeDevices = p.getString("home_devices", null)?.split('|')?.filter { it.isNotBlank() } ?: d.homeDevices,
+            lastPage = p.getInt("last_page", d.lastPage),
+            clockFace = p.enumOf("clock_face", d.clockFace),
+            clockColors = colors,
+            photoSource = p.enumOf("photo_source", d.photoSource),
+            photoAlbums = p.getStringSet("photo_albums", d.photoAlbums)?.toSet() ?: d.photoAlbums,
+            photoIntervalSec = p.getInt("photo_interval", d.photoIntervalSec),
+            weatherUseDeviceLocation = p.getBoolean("weather_device_location", d.weatherUseDeviceLocation),
+            weatherPlace = p.getString("weather_place", d.weatherPlace) ?: "",
+            weatherLat = p.double("weather_lat"),
+            weatherLon = p.double("weather_lon"),
+            fahrenheit = p.getBoolean("fahrenheit", d.fahrenheit),
+            worldCities = p.getString("world_cities", null)?.split('|')?.filter { it.isNotBlank() } ?: d.worldCities,
+        )
+    }
+
+    private fun write(s: StandbySettings) {
+        prefs.edit {
+            putBoolean("enabled", s.enabled)
+            putInt("launch_delay", s.launchDelaySec)
+            putBoolean("launch_unlocked", s.launchWhenUnlocked)
+            putBoolean("keep_screen_on", s.keepScreenOn)
+            putBoolean("exit_unplug", s.exitOnUnplug)
+            putBoolean("exit_portrait", s.exitOnPortrait)
+            putString("night_mode", s.nightMode.name)
+            putInt("night_sensitivity", s.nightSensitivity)
+            putInt("night_start", s.nightStartMinutes)
+            putInt("night_end", s.nightEndMinutes)
+            putBoolean("dim_night", s.dimAtNight)
+            putFloat("night_brightness", s.nightBrightness)
+            putBoolean("burn_in", s.burnInProtection)
+            putBoolean("show_notifications", s.showNotifications)
+            putBoolean("notification_previews", s.notificationPreviews)
+            putString("time_format", s.timeFormat.name)
+            putBoolean("auto_now_playing", s.autoNowPlaying)
+            putString("preferred_player", s.preferredPlayer)
+            putBoolean("home_widget_added", true)
+            putBoolean("lyrics", s.lyrics)
+            putBoolean("lyrics_open", s.lyricsOpen)
+            putString("left_stack", s.leftStack.joinToString(",") { it.name })
+            putString("right_stack", s.rightStack.joinToString(",") { it.name })
+            putBoolean("smart_rotate", s.smartRotate)
+            putString("home_devices", s.homeDevices.joinToString("|"))
+            putInt("last_page", s.lastPage)
+            putString("clock_face", s.clockFace.name)
+            ClockFace.entries.forEach { face ->
+                val v = s.clockColors[face]
+                if (v != null) putInt("color_${face.name}", v) else remove("color_${face.name}")
+            }
+            putString("photo_source", s.photoSource.name)
+            putStringSet("photo_albums", s.photoAlbums)
+            putInt("photo_interval", s.photoIntervalSec)
+            putBoolean("weather_device_location", s.weatherUseDeviceLocation)
+            putString("weather_place", s.weatherPlace)
+            putLong("weather_lat", java.lang.Double.doubleToRawLongBits(s.weatherLat))
+            putLong("weather_lon", java.lang.Double.doubleToRawLongBits(s.weatherLon))
+            putBoolean("fahrenheit", s.fahrenheit)
+            putString("world_cities", s.worldCities.joinToString("|"))
+        }
+    }
+}

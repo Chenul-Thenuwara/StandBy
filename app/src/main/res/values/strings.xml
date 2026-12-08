@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nightstand</string>
+    <string name="tile_label">Nightstand</string>
+    <string name="listener_label">Nightstand (Now Playing)</string>
+</resources>
