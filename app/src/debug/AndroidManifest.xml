@@ -8,5 +8,8 @@
         <receiver
             android:name="app.nightstand.debug.FakeHomeReceiver"
             android:exported="true" />
+        <receiver
+            android:name="app.nightstand.debug.FakeSolarReceiver"
+            android:exported="true" />
     </application>
 </manifest>
