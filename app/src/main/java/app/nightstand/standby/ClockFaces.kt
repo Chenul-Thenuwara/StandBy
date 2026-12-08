@@ -59,11 +59,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -71,9 +74,17 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nightstand.core.ClockFace
+import app.nightstand.core.ClockFont
+import app.nightstand.core.ClockLook
+import app.nightstand.ui.ClockFontChooser
+import app.nightstand.ui.ClockLookChooser
+import app.nightstand.ui.clockStyle
+import app.nightstand.ui.clockTypeFor
 import app.nightstand.core.SettingsStore
 import app.nightstand.core.StandbySettings
 import app.nightstand.data.Cities
+import app.nightstand.data.NextAlarm
+import app.nightstand.data.WakeAlarm
 import app.nightstand.data.City
 import app.nightstand.data.Sun
 import app.nightstand.data.WeatherRepository
@@ -151,12 +162,7 @@ fun ClockPage(settings: StandbySettings, h24: Boolean, night: Boolean) {
         )
         if (editing) {
             val face = faces[pager.currentPage]
-            ColorEditOverlay(
-                face = face,
-                selected = settings.colorIndex(face),
-                onSelect = { idx -> SettingsStore.update { it.copy(clockColors = it.clockColors + (face to idx)) } },
-                onDone = { editing = false },
-            )
+            ColorEditOverlay(face = face, settings = settings, onDone = { editing = false })
         }
     }
 }
@@ -164,12 +170,14 @@ fun ClockPage(settings: StandbySettings, h24: Boolean, night: Boolean) {
 @Composable
 fun ClockFaceContent(face: ClockFace, settings: StandbySettings, h24: Boolean, night: Boolean) {
     val accent = accentFor(settings.colorIndex(face))
+    val font = settings.fontFor(face)
+    val look = settings.lookFor(face)
     when (face) {
-        ClockFace.DIGITAL -> DigitalFace(accent, h24)
+        ClockFace.DIGITAL -> DigitalFace(accent, h24, font, look)
         ClockFace.ANALOG -> AnalogFace(accent, h24, night)
         ClockFace.WORLD -> WorldFace(accent, h24, settings)
-        ClockFace.SOLAR -> SolarFace(h24)
-        ClockFace.FLOAT -> FloatFace(settings.colorIndex(face), h24, animate = !night)
+        ClockFace.SOLAR -> SolarFace(h24, font)
+        ClockFace.FLOAT -> FloatFace(settings.colorIndex(face), h24, animate = !night, font, look)
     }
 }
 
@@ -198,7 +206,11 @@ fun VerticalDots(count: Int, current: Int, scrolling: Boolean, modifier: Modifie
 }
 
 @Composable
-private fun ColorEditOverlay(face: ClockFace, selected: Int, onSelect: (Int) -> Unit, onDone: () -> Unit) {
+private fun ColorEditOverlay(face: ClockFace, settings: StandbySettings, onDone: () -> Unit) {
+    val selected = settings.colorIndex(face)
+    val onSelect = { idx: Int -> SettingsStore.update { it.copy(clockColors = it.clockColors + (face to idx)) } }
+    val hasFont = face == ClockFace.DIGITAL || face == ClockFace.FLOAT || face == ClockFace.SOLAR
+    val hasLook = face == ClockFace.DIGITAL || face == ClockFace.FLOAT
     Box(
         Modifier
             .fillMaxSize()
@@ -213,35 +225,73 @@ private fun ColorEditOverlay(face: ClockFace, selected: Int, onSelect: (Int) -> 
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
         )
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp)
-                .clip(RoundedCornerShape(36.dp))
-                .background(Color(0xFF1C1C21))
-                .noRippleClickable { }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp, start = 16.dp, end = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (face) {
-                ClockFace.SOLAR -> Text("Solar follows the sun — nothing to pick.", color = Dim, fontSize = 16.sp)
-                ClockFace.FLOAT -> FloatPalettes.forEachIndexed { i, pal ->
-                    Swatch(Brush.linearGradient(pal), i == selected) { onSelect(i) }
+            if (hasFont) {
+                val sample = when (face) {
+                    ClockFace.FLOAT -> floatPaletteFor(selected).first()
+                    ClockFace.SOLAR -> Color.White
+                    else -> accentFor(selected)
                 }
-                else -> AccentColors.forEachIndexed { i, c ->
-                    Swatch(SolidColor(c), i == selected) { onSelect(i) }
-                }
+                ClockFontChooser(
+                    selected = settings.fontFor(face),
+                    color = sample,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color(0xFF141418))
+                        .noRippleClickable { }
+                        .padding(10.dp),
+                ) { font -> SettingsStore.update { it.copy(clockFonts = it.clockFonts + (face to font)) } }
             }
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "Done",
-                color = Color(0xFFFFA24C),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.noRippleClickable(onDone).padding(8.dp),
-            )
+            EditBar(face, selected, hasLook, settings, onSelect, onDone)
         }
+    }
+}
+
+@Composable
+private fun EditBar(
+    face: ClockFace,
+    selected: Int,
+    hasLook: Boolean,
+    settings: StandbySettings,
+    onSelect: (Int) -> Unit,
+    onDone: () -> Unit,
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(36.dp))
+            .background(Color(0xFF1C1C21))
+            .noRippleClickable { }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (hasLook) {
+            ClockLookChooser(settings.lookFor(face)) { look ->
+                SettingsStore.update { it.copy(clockLooks = it.clockLooks + (face to look)) }
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+        when (face) {
+            ClockFace.SOLAR -> Text("The sky follows the sun. Pick a font above.", color = Dim, fontSize = 16.sp)
+            ClockFace.FLOAT -> FloatPalettes.forEachIndexed { i, pal ->
+                Swatch(Brush.linearGradient(pal), i == selected) { onSelect(i) }
+            }
+            else -> AccentColors.forEachIndexed { i, c ->
+                Swatch(SolidColor(c), i == selected) { onSelect(i) }
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "Done",
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.noRippleClickable(onDone).padding(8.dp),
+        )
     }
 }
 
@@ -261,11 +311,18 @@ private fun Swatch(brush: Brush, selected: Boolean, onClick: () -> Unit) {
 // Small shared pieces
 // ------------------------------------------------------------------------------------------------
 
+/** When the next wake-up alarm rings (calendar reminders left out), or null. */
 @Composable
 fun rememberNextAlarm(): State<Long?> {
+    val alarm = rememberWakeAlarm()
+    return remember { androidx.compose.runtime.derivedStateOf { alarm.value?.time } }
+}
+
+/** The next wake-up alarm from a clock app; see [NextAlarm]. */
+@Composable
+fun rememberWakeAlarm(): State<WakeAlarm?> {
     val ctx = LocalContext.current
-    return produceState<Long?>(null) {
-        val am = ctx.getSystemService(AlarmManager::class.java)
+    return produceState<WakeAlarm?>(null) {
         // Update as soon as an alarm is set or switched off in Google Clock (or any clock app).
         val changed = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
         val receiver = object : android.content.BroadcastReceiver() {
@@ -281,7 +338,7 @@ fun rememberNextAlarm(): State<Long?> {
         }.isSuccess
         try {
             while (true) {
-                value = am?.nextAlarmClock?.triggerTime
+                value = NextAlarm.current(ctx)
                 kotlinx.coroutines.withTimeoutOrNull(60_000) { changed.receive() }
             }
         } finally {
@@ -320,7 +377,7 @@ private val ClockDigits = TextStyle(fontFeatureSettings = "tnum", letterSpacing 
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-fun DigitalFace(accent: Color, h24: Boolean) {
+fun DigitalFace(accent: Color, h24: Boolean, font: ClockFont = ClockFont.CLASSIC, look: ClockLook = ClockLook.SOLID) {
     val now by rememberNow(1_000)
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -331,7 +388,8 @@ fun DigitalFace(accent: Color, h24: Boolean) {
         FitText(
             text = formatClock(now, h24),
             sample = "00:00",
-            style = ClockDigits.copy(color = accent, fontWeight = FontWeight.Light),
+            style = clockStyle(font, look, accent),
+            raiseEm = clockTypeFor(font).raiseEm,
             modifier = Modifier.fillMaxWidth().weight(1f),
             heightFactor = 0.8f,
         )
@@ -460,7 +518,6 @@ fun WorldFace(accent: Color, h24: Boolean, settings: StandbySettings) {
         Globe(
             modifier = Modifier.fillMaxHeight(),
             centerLat = home.first.coerceIn(-30.0, 30.0),
-            centerLon = home.second,
             home = home,
             cities = cities,
             accent = accent,
@@ -506,29 +563,49 @@ fun relativeDayOffset(local: ZonedDateTime, other: ZonedDateTime): String {
     return "$day, $sign${h}h" + if (m != 0) " ${m}m" else ""
 }
 
+/** Where we look from: this many degrees of longitude west of the noon point (negative = sun to the right). */
+private const val VIEW_FROM_SUN_DEG = -55.0
+private const val GLOBE_TICK_S = 6L
+
 @Composable
 private fun Globe(
     modifier: Modifier,
     centerLat: Double,
-    centerLon: Double,
     home: Pair<Double, Double>,
     cities: List<City>,
     accent: Color,
     now: ZonedDateTime,
 ) {
-    val minute = now.toEpochSecond() / 60
-    val image by produceState<ImageBitmap?>(null, minute, centerLat, centerLon) {
+    val ctx = LocalContext.current
+    // The Earth turns at its real speed (15° an hour), seen from a fixed point in space: the sun stays
+    // to the right, so sunrise and sunset hold still while the continents move from left to right.
+    // Redrawn every few seconds; at this speed that's well under a pixel each time.
+    val tick = now.toEpochSecond() / GLOBE_TICK_S
+    // Drawn at the globe's real size on screen (capped), so the map stays sharp.
+    var sizePx by remember { mutableIntStateOf(0) }
+    val renderPx = (sizePx * 0.92f).roundToInt().coerceIn(0, 1100)
+    val rendered by produceState<Pair<ImageBitmap, Double>?>(null, tick, centerLat, renderPx) {
+        if (renderPx < 32) return@produceState
         value = withContext(Dispatchers.Default) {
-            renderGlobe(360, centerLat, centerLon, Instant.ofEpochSecond(minute * 60))
+            val instant = Instant.ofEpochSecond(tick * GLOBE_TICK_S)
+            val viewLon = Sun.subsolarPoint(instant).second + VIEW_FROM_SUN_DEG
+            renderEarth(ctx, renderPx, centerLat, viewLon, instant).asImageBitmap() to viewLon
         }
     }
+    val image = rendered?.first
+    val centerLon = rendered?.second
     val measurer = rememberTextMeasurer(cacheSize = 8)
-    Canvas(modifier.aspectRatio(1f)) {
+    Canvas(modifier.aspectRatio(1f).onSizeChanged { sizePx = minOf(it.width, it.height) }) {
         val r = size.minDimension / 2f * 0.92f
         val c = center
+        // Soft blue glow of the atmosphere around the planet.
         drawCircle(
-            Brush.radialGradient(listOf(accent.copy(alpha = 0.20f), Color.Transparent), center = c, radius = r * 1.14f),
-            radius = r * 1.14f, center = c,
+            Brush.radialGradient(
+                0.80f to Color(0xFF4A8CFF).copy(alpha = 0.22f),
+                1f to Color.Transparent,
+                center = c, radius = r * 1.12f,
+            ),
+            radius = r * 1.12f, center = c,
         )
         image?.let {
             drawImage(
@@ -538,6 +615,7 @@ private fun Globe(
                 filterQuality = FilterQuality.High,
             )
         }
+        if (centerLon == null) return@Canvas
         val phi0 = Math.toRadians(centerLat)
         val lam0 = Math.toRadians(centerLon)
         fun project(lat: Double, lon: Double): Offset? {
@@ -565,107 +643,18 @@ private fun Globe(
     }
 }
 
-/** Draws an orthographic globe lit by the real sun position (with a lat/long grid). */
-private fun renderGlobe(n: Int, lat0: Double, lon0: Double, instant: Instant): ImageBitmap {
-    val pixels = IntArray(n * n)
-    val (sLatD, sLonD) = Sun.subsolarPoint(instant)
-    val sLat = Math.toRadians(sLatD)
-    val sLon = Math.toRadians(sLonD)
-    val sx = cos(sLat) * cos(sLon)
-    val sy = cos(sLat) * sin(sLon)
-    val sz = sin(sLat)
-    val phi0 = Math.toRadians(lat0)
-    val lam0 = Math.toRadians(lon0)
-    val radius = n / 2.0
-    val gridStep = 30.0
-    val gridWidth = 0.55
-
-    fun mix(a: Int, b: Int, t: Double): Int = (a + (b - a) * t).roundToInt().coerceIn(0, 255)
-
-    for (j in 0 until n) {
-        for (i in 0 until n) {
-            val x = (i + 0.5 - radius) / radius
-            val y = (radius - (j + 0.5)) / radius
-            val rho2 = x * x + y * y
-            if (rho2 > 1.0) {
-                pixels[j * n + i] = 0
-                continue
-            }
-            val z = sqrt(1.0 - rho2)
-            val sinLat = (z * sin(phi0) + y * cos(phi0)).coerceIn(-1.0, 1.0)
-            val lat = asin(sinLat)
-            val lon = lam0 + atan2(x, z * cos(phi0) - y * sin(phi0))
-            val cl = cos(lat)
-            val sunDot = cl * cos(lon) * sx + cl * sin(lon) * sy + sinLat * sz
-            // 0 = night, 1 = day, with a soft twilight band.
-            val t = ((sunDot + 0.12) / 0.24).coerceIn(0.0, 1.0)
-            val day = t * t * (3 - 2 * t)
-            var r = mix(10, 40, day)
-            var g = mix(16, 98, day)
-            var b = mix(38, 168, day)
-            // Warm glow along the terminator.
-            val twilight = (1.0 - abs(sunDot) / 0.12).coerceIn(0.0, 1.0) * 0.55
-            r = mix(r, 255, twilight * 0.6)
-            g = mix(g, 140, twilight * 0.35)
-            // Lat / long grid.
-            val latD = Math.toDegrees(lat)
-            var lonD = Math.toDegrees(lon) % 360.0
-            if (lonD < 0) lonD += 360.0
-            val nearLat = abs(latD - Math.round(latD / gridStep) * gridStep) < gridWidth
-            val nearLon = abs(lonD - Math.round(lonD / gridStep) * gridStep) < gridWidth / cl.coerceAtLeast(0.25)
-            if (nearLat || nearLon) {
-                r = mix(r, 255, 0.22)
-                g = mix(g, 255, 0.22)
-                b = mix(b, 255, 0.22)
-            }
-            // Limb darkening + soft edge.
-            val shade = 0.55 + 0.45 * z
-            r = (r * shade).roundToInt()
-            g = (g * shade).roundToInt()
-            b = (b * shade).roundToInt()
-            val edge = ((1.0 - sqrt(rho2)) * radius).coerceIn(0.0, 1.0)
-            val a = (edge * 255).roundToInt()
-            pixels[j * n + i] = (a shl 24) or (r shl 16) or (g shl 8) or b
-        }
-    }
-    return Bitmap.createBitmap(pixels, n, n, Bitmap.Config.ARGB_8888).asImageBitmap()
-}
-
 // ------------------------------------------------------------------------------------------------
 // Solar: the sky follows the real sun.
 // ------------------------------------------------------------------------------------------------
 
-private val SkyKeys: List<Pair<Double, Pair<Color, Color>>> = listOf(
-    -18.0 to (Color(0xFF02040C) to Color(0xFF070B1C)),
-    -10.0 to (Color(0xFF070B22) to Color(0xFF1C1640)),
-    -4.0 to (Color(0xFF1A1E52) to Color(0xFF6B3A6E)),
-    0.0 to (Color(0xFF2B3A82) to Color(0xFFE0775A)),
-    6.0 to (Color(0xFF3A63B8) to Color(0xFFF7B27A)),
-    15.0 to (Color(0xFF2F6FD6) to Color(0xFF9CCBFF)),
-    40.0 to (Color(0xFF1F62D0) to Color(0xFF7EB8FF)),
-)
-
-private fun skyColors(elevation: Double): Pair<Color, Color> {
-    if (elevation <= SkyKeys.first().first) return SkyKeys.first().second
-    if (elevation >= SkyKeys.last().first) return SkyKeys.last().second
-    for (k in 0 until SkyKeys.lastIndex) {
-        val (e0, c0) = SkyKeys[k]
-        val (e1, c1) = SkyKeys[k + 1]
-        if (elevation in e0..e1) {
-            val f = ((elevation - e0) / (e1 - e0)).toFloat()
-            return lerp(c0.first, c1.first, f) to lerp(c0.second, c1.second, f)
-        }
-    }
-    return SkyKeys.last().second
-}
-
-private val Stars: List<Triple<Float, Float, Float>> = Random(7).let { rnd ->
-    List(70) { Triple(rnd.nextFloat(), rnd.nextFloat() * 0.62f, 0.6f + rnd.nextFloat() * 1.4f) }
-}
-
 @Composable
-fun SolarFace(h24: Boolean) {
-    val now by rememberNow(1_000)
+fun SolarFace(h24: Boolean, font: ClockFont = ClockFont.CLASSIC) {
+    val realNow by rememberNow(1_000)
+    // Debug builds can preview any time of day; normal builds always show the real time.
+    val previewMinutes by SolarPreview.minutes.collectAsStateWithLifecycle()
+    val now = previewMinutes?.let { m ->
+        realNow.withHour((m / 60) % 24).withMinute(m % 60).withSecond(realNow.second)
+    } ?: realNow
     val weather by WeatherRepository.state.collectAsStateWithLifecycle()
     val loc = remember(weather) { WeatherRepository.approxLocation() }
     val today = now.toLocalDate()
@@ -697,97 +686,126 @@ fun SolarFace(h24: Boolean) {
         }
     }
     val elevation = Sun.elevation(now.toInstant(), loc.first, loc.second)
-    val (top, bottom) = skyColors(elevation)
-    val measurer = rememberTextMeasurer(cacheSize = 4)
+    val measurer = rememberTextMeasurer(cacheSize = 6)
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(top, bottom))),
-    ) {
+    // Where the sun is on its path.
+    val rise = times.sunrise?.toInstant()?.toEpochMilli()
+    val set = times.sunset?.toInstant()?.toEpochMilli()
+    val nowMs = now.toInstant().toEpochMilli()
+    val (fraction, sunUp) = when {
+        times.alwaysUp -> ((now.hour * 60 + now.minute) / 1440f) to true
+        times.alwaysDown || rise == null || set == null -> ((now.hour * 60 + now.minute) / 1440f) to false
+        nowMs in rise..set -> ((nowMs - rise).toFloat() / (set - rise)) to true
+        nowMs > set -> ((nowMs - set).toFloat() / (rise + 86_400_000L - set)) to false
+        else -> ((nowMs - (set - 86_400_000L)).toFloat() / (rise - (set - 86_400_000L))) to false
+    }
+    // The moon follows the sun's path about phase × 24 hours later (new moon with the sun, full moon
+    // rising at sunset). Close enough for a picture, and it uses no extra data.
+    val moonPhase = Sun.moonPhase(now.toInstant())
+    val moonFraction = run {
+        val r0 = days[1].sunrise?.toInstant()?.toEpochMilli() ?: return@run null
+        val s0 = days[1].sunset?.toInstant()?.toEpochMilli() ?: return@run null
+        val dayLen = 86_400_000L
+        val lag = (moonPhase * dayLen).toLong()
+        val since = Math.floorMod(nowMs - (r0 + lag), dayLen)
+        if (moonPhase < 0.04 || moonPhase > 0.96) null // new moon: lost in the sun's glare
+        else if (since <= s0 - r0) since.toFloat() / (s0 - r0) else null
+    }
+    val state = SolarState(
+        elevation = elevation,
+        sunFraction = fraction,
+        sunUp = sunUp,
+        moonPhase = moonPhase,
+        moonFraction = moonFraction,
+        seconds = nowMs / 1000.0,
+    )
+    // Under the hills: sunrise, sunset and how long the day is (or how long until sunrise).
+    val info = when {
+        times.alwaysUp -> "The sun doesn't set today"
+        times.alwaysDown -> "The sun doesn't rise today"
+        rise == null || set == null -> ""
+        sunUp -> "${hoursMinutes(set - rise)} of daylight"
+        nowMs < rise -> "Sunrise in ${hoursMinutes(rise - nowMs)}"
+        else -> ""
+    }
+    val textShadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 16f)
+    val songLineLift = LocalSongLineLift.current
+
+    Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             // The bottom BurnInBleed is off screen, so lay out against the visible height.
             val h = size.height - BurnInBleed.toPx()
-            val horizon = h * 0.78f
+            val horizon = h * 0.74f
             val left = w * 0.07f
             val right = w * 0.93f
-            val arcH = h * 0.58f
+            val arcH = h * 0.56f
+            drawSolarScene(state, horizon, left, right, arcH, h)
 
-            // Stars fade in after dusk.
-            val starAlpha = ((-elevation - 4.0) / 10.0).coerceIn(0.0, 1.0).toFloat()
-            if (starAlpha > 0f) {
-                Stars.forEach { (sx, sy, sr) ->
-                    drawCircle(Color.White.copy(alpha = starAlpha * 0.8f), sr.dp.toPx(), Offset(sx * w, sy * h))
-                }
-            }
-
-            // The sun's daytime path.
-            val path = androidx.compose.ui.graphics.Path().apply {
-                val steps = 60
-                for (k in 0..steps) {
-                    val f = k / steps.toFloat()
-                    val x = left + (right - left) * f
-                    val y = horizon - sin(PI * f).toFloat() * arcH
-                    if (k == 0) moveTo(x, y) else lineTo(x, y)
-                }
-            }
-            drawPath(
-                path, Color.White.copy(alpha = 0.35f),
-                style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 12f))),
-            )
-            // Ground: a dark band below the horizon.
-            drawRect(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0E0E14).copy(alpha = 0.72f), Color(0xFF050507).copy(alpha = 0.92f)),
-                    startY = horizon, endY = size.height,
-                ),
-                topLeft = Offset(0f, horizon),
-                size = androidx.compose.ui.geometry.Size(w, size.height - horizon),
-            )
-            drawLine(Color.White.copy(alpha = 0.35f), Offset(0f, horizon), Offset(w, horizon), strokeWidth = 1.dp.toPx())
-
-            // Where is the sun on its path?
-            val rise = times.sunrise?.toInstant()?.toEpochMilli()
-            val set = times.sunset?.toInstant()?.toEpochMilli()
-            val nowMs = now.toInstant().toEpochMilli()
-            val (fraction, aboveHorizon) = when {
-                times.alwaysUp -> ((now.hour * 60 + now.minute) / 1440f) to true
-                times.alwaysDown || rise == null || set == null -> ((now.hour * 60 + now.minute) / 1440f) to false
-                nowMs in rise..set -> ((nowMs - rise).toFloat() / (set - rise)) to true
-                nowMs > set -> ((nowMs - set).toFloat() / (rise + 86_400_000L - set)) to false
-                else -> ((nowMs - (set - 86_400_000L)).toFloat() / (rise - (set - 86_400_000L))) to false
-            }
-            val f = fraction.coerceIn(0f, 1f)
-            val sunX = left + (right - left) * f
-            val sunY = if (aboveHorizon) horizon - sin(PI * f).toFloat() * arcH else horizon + sin(PI * f).toFloat() * (h - horizon) * 0.35f
-            val sunR = h * 0.055f
-            val glowAlpha = if (aboveHorizon) 0.45f else 0.12f
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = glowAlpha), Color.Transparent), center = Offset(sunX, sunY), radius = sunR * 4f),
-                radius = sunR * 4f, center = Offset(sunX, sunY),
-            )
-            drawCircle(if (aboveHorizon) Color(0xFFFFE6A3) else Color(0xFFFFB36B).copy(alpha = 0.35f), sunR, Offset(sunX, sunY))
-
-            // Sunrise / sunset labels, low in the ground band so the sun never sits on them.
-            val labelStyle = TextStyle(color = Color.White.copy(alpha = 0.75f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            // Labels on the hills.
+            val labelStyle = TextStyle(color = Color.White.copy(alpha = 0.82f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            val infoStyle = TextStyle(color = Color.White.copy(alpha = 0.55f), fontSize = 14.sp)
+            // Up out of the way while the song line shows in the bottom-left corner.
+            val baseY = h - 14.dp.toPx() - songLineLift.value.toPx()
+            val icon = 20.dp.toPx()
             times.sunrise?.let {
-                val layout = measurer.measure("Sunrise " + formatTimeOfDay(it, h24), labelStyle)
-                drawText(layout, topLeft = Offset(left, h - 16.dp.toPx() - layout.size.height))
+                val layout = measurer.measure(formatTimeOfDay(it, h24), labelStyle)
+                val y = baseY - layout.size.height
+                drawSunMark(Offset(left, y + layout.size.height / 2f), icon, rising = true)
+                drawText(layout, topLeft = Offset(left + icon + 8.dp.toPx(), y))
             }
             times.sunset?.let {
-                val layout = measurer.measure("Sunset " + formatTimeOfDay(it, h24), labelStyle)
-                drawText(layout, topLeft = Offset(right - layout.size.width, h - 16.dp.toPx() - layout.size.height))
+                val layout = measurer.measure(formatTimeOfDay(it, h24), labelStyle)
+                val y = baseY - layout.size.height
+                val x = right - layout.size.width
+                drawText(layout, topLeft = Offset(x, y))
+                drawSunMark(Offset(x - 8.dp.toPx() - icon, y + layout.size.height / 2f), icon, rising = false)
+            }
+            if (info.isNotEmpty()) {
+                val layout = measurer.measure(info, infoStyle)
+                drawText(layout, topLeft = Offset((w - layout.size.width) / 2f, baseY - layout.size.height))
             }
         }
         Column(Modifier.align(Alignment.TopStart).padding(BurnInBleed).padding(start = 32.dp, top = 16.dp)) {
             Text(
                 formatClock(now, h24),
-                color = Color.White, fontSize = 92.sp, fontWeight = FontWeight.Light, style = ClockDigits, lineHeight = 96.sp,
+                fontSize = 92.sp, lineHeight = 104.sp, maxLines = 1, softWrap = false,
+                style = clockStyle(font, ClockLook.SOLID, Color.White).copy(shadow = textShadow),
+                modifier = Modifier.graphicsLayer { translationY = -clockTypeFor(font).raiseEm * 92.sp.toPx() },
             )
-            Text(now.format(pattern("EEEE, d MMMM")), color = Color.White.copy(alpha = 0.85f), fontSize = 20.sp)
+            Text(
+                now.format(pattern("EEEE, d MMMM")),
+                color = Color.White.copy(alpha = 0.88f), fontSize = 20.sp,
+                style = TextStyle(shadow = textShadow),
+            )
         }
     }
+}
+
+private fun hoursMinutes(ms: Long): String {
+    val totalMin = (ms / 60_000).toInt()
+    val hh = totalMin / 60
+    val mm = totalMin % 60
+    return if (hh > 0) "${hh}h ${mm}m" else "${mm}m"
+}
+
+/** A small half sun on a line, with an arrow up (sunrise) or down (sunset). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSunMark(leftCenter: Offset, size: Float, rising: Boolean) {
+    val c = Color(0xFFFFD27A)
+    val stroke = 1.6.dp.toPx()
+    val cx = leftCenter.x + size / 2f
+    val lineY = leftCenter.y + size * 0.28f
+    val r = size * 0.30f
+    drawArc(c, 180f, 180f, useCenter = true, topLeft = Offset(cx - r, lineY - r), size = androidx.compose.ui.geometry.Size(2 * r, 2 * r))
+    drawLine(c, Offset(leftCenter.x, lineY), Offset(leftCenter.x + size, lineY), stroke)
+    // Arrow above the half sun: up for sunrise, down for sunset.
+    val top = lineY - r - size * 0.50f
+    val bottom = lineY - r - size * 0.10f
+    drawLine(c, Offset(cx, top), Offset(cx, bottom), stroke)
+    val tip = if (rising) top else bottom
+    val dir = if (rising) 1f else -1f
+    drawLine(c, Offset(cx - size * 0.16f, tip + dir * size * 0.15f), Offset(cx, tip), stroke)
+    drawLine(c, Offset(cx + size * 0.16f, tip + dir * size * 0.15f), Offset(cx, tip), stroke)
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -795,7 +813,13 @@ fun SolarFace(h24: Boolean) {
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-fun FloatFace(paletteIndex: Int, h24: Boolean, animate: Boolean) {
+fun FloatFace(
+    paletteIndex: Int,
+    h24: Boolean,
+    animate: Boolean,
+    font: ClockFont = ClockFont.HEAVY,
+    look: ClockLook = ClockLook.SOLID,
+) {
     val now by rememberNow(1_000)
     val colors = floatPaletteFor(paletteIndex)
     val text = formatClock(now, h24)
@@ -808,10 +832,11 @@ fun FloatFace(paletteIndex: Int, h24: Boolean, animate: Boolean) {
     )
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         val measurer = rememberTextMeasurer(cacheSize = 2)
-        val base = TextStyle(fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")
+        val base = clockStyle(font, ClockLook.SOLID, Color.White).copy(letterSpacing = 0.sp)
+        val raiseEm = clockTypeFor(font).raiseEm
         val maxW = constraints.maxWidth
         val maxH = constraints.maxHeight
-        val fontSize = remember(maxW, maxH) {
+        val fontSize = remember(maxW, maxH, font) {
             // Each character is its own Text (so it can bob on its own), so measure them one by one.
             val probeStyle = base.copy(fontSize = 100.sp)
             val widths = "00:00".map { measurer.measure(it.toString(), probeStyle).size.width }
@@ -824,17 +849,14 @@ fun FloatFace(paletteIndex: Int, h24: Boolean, animate: Boolean) {
                 val brush = Brush.verticalGradient(if (i % 2 == 0) colors else colors.reversed())
                 Text(
                     ch.toString(),
-                    style = TextStyle(
-                        brush = brush,
-                        fontSize = fontSize.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFeatureSettings = "tnum",
-                    ),
+                    style = clockStyle(font, look, brush = brush, glow = colors.first())
+                        .copy(fontSize = fontSize.sp, letterSpacing = 0.sp),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
+                        translationY = -raiseEm * fontSize.sp.toPx()
                         if (animate) {
-                            translationY = sin(phase + i * 1.1f) * 9.dp.toPx()
+                            translationY += sin(phase + i * 1.1f) * 9.dp.toPx()
                             rotationZ = sin(phase * 0.5f + i) * 2.2f
                         }
                     },

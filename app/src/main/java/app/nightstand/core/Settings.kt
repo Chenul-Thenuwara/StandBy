@@ -20,6 +20,24 @@ enum class ClockFace(val label: String) {
     FLOAT("Float"),
 }
 
+/** Typefaces for the big time. The first three are the phone's own; the rest ship with the app (OFL). */
+enum class ClockFont(val label: String) {
+    CLASSIC("Classic"),
+    THIN("Thin"),
+    HEAVY("Heavy"),
+    SERIF("Serif"),
+    TALL("Tall"),
+    ROUNDED("Rounded"),
+    DECO("Deco"),
+    RETRO("Retro"),
+    FUTURE("Future"),
+    STENCIL("Stencil"),
+    SCRIPT("Script"),
+    MONO("Mono"),
+    PIXEL("Pixel"),
+}
+/** How the big time is drawn: filled, as an outline, or filled with a soft glow. */
+enum class ClockLook(val label: String) { SOLID("Solid"), OUTLINE("Outline"), GLOW("Glow") }
 enum class WidgetKind(val label: String) {
     CLOCK("Clock"),
     MUSIC("Now Playing"),
@@ -37,7 +55,6 @@ enum class WidgetKind(val label: String) {
 const val GOOGLE_HOME_PACKAGE = "com.google.android.apps.chromecast.app"
 
 /** Where the photo frame gets its pictures. */
-enum class PhotoSource(val label: String) { PHONE("Phone albums"), PICKED("Google Photos") }
 
 enum class TimeFormat(val label: String) { SYSTEM("System"), H12("12-hour"), H24("24-hour") }
 
@@ -77,14 +94,15 @@ data class StandbySettings(
     val smartRotate: Boolean = true,
     /** Google Home devices shown on the Home widget, in order. Empty: the first few, automatically. */
     val homeDevices: List<String> = emptyList(),
+    /** Let the Home widget's switches work without unlocking (like the iPhone). Off: unlock first. */
+    val homeSwitchesLocked: Boolean = true,
     // Views
     val lastPage: Int = 0,
     val clockFace: ClockFace = ClockFace.DIGITAL,
     val clockColors: Map<ClockFace, Int> = emptyMap(),
+    val clockFonts: Map<ClockFace, ClockFont> = emptyMap(),
+    val clockLooks: Map<ClockFace, ClockLook> = emptyMap(),
     // Photos
-    /** PHONE: albums on the phone. PICKED: photos chosen from Google Photos (copied into the app). */
-    val photoSource: PhotoSource = PhotoSource.PHONE,
-    val photoAlbums: Set<String> = emptySet(),
     val photoIntervalSec: Int = 20,
     // Weather
     val weatherUseDeviceLocation: Boolean = true,
@@ -102,6 +120,12 @@ data class StandbySettings(
         ClockFace.SOLAR -> 0
         ClockFace.FLOAT -> 0
     }
+
+    fun fontFor(face: ClockFace): ClockFont = clockFonts[face] ?: when (face) {
+        ClockFace.FLOAT -> ClockFont.HEAVY
+        else -> ClockFont.CLASSIC
+    }
+    fun lookFor(face: ClockFace): ClockLook = clockLooks[face] ?: ClockLook.SOLID
 
     val hasManualLocation: Boolean get() = !weatherLat.isNaN() && !weatherLon.isNaN()
 }
@@ -158,6 +182,14 @@ object SettingsStore {
             val key = "color_${face.name}"
             if (p.contains(key)) face to p.getInt(key, 0) else null
         }.toMap()
+        val fonts = ClockFace.entries.mapNotNull { face ->
+            val name = p.getString("font_${face.name}", null) ?: return@mapNotNull null
+            ClockFont.entries.firstOrNull { it.name == name }?.let { face to it }
+        }.toMap()
+        val looks = ClockFace.entries.mapNotNull { face ->
+            val name = p.getString("look_${face.name}", null) ?: return@mapNotNull null
+            ClockLook.entries.firstOrNull { it.name == name }?.let { face to it }
+        }.toMap()
         return StandbySettings(
             enabled = p.getBoolean("enabled", d.enabled),
             launchDelaySec = p.getInt("launch_delay", d.launchDelaySec),
@@ -183,11 +215,12 @@ object SettingsStore {
             rightStack = p.enumListOf("right_stack", d.rightStack),
             smartRotate = p.getBoolean("smart_rotate", d.smartRotate),
             homeDevices = p.getString("home_devices", null)?.split('|')?.filter { it.isNotBlank() } ?: d.homeDevices,
+            homeSwitchesLocked = p.getBoolean("home_switches_locked", d.homeSwitchesLocked),
             lastPage = p.getInt("last_page", d.lastPage),
             clockFace = p.enumOf("clock_face", d.clockFace),
             clockColors = colors,
-            photoSource = p.enumOf("photo_source", d.photoSource),
-            photoAlbums = p.getStringSet("photo_albums", d.photoAlbums)?.toSet() ?: d.photoAlbums,
+            clockFonts = fonts,
+            clockLooks = looks,
             photoIntervalSec = p.getInt("photo_interval", d.photoIntervalSec),
             weatherUseDeviceLocation = p.getBoolean("weather_device_location", d.weatherUseDeviceLocation),
             weatherPlace = p.getString("weather_place", d.weatherPlace) ?: "",
@@ -225,14 +258,20 @@ object SettingsStore {
             putString("right_stack", s.rightStack.joinToString(",") { it.name })
             putBoolean("smart_rotate", s.smartRotate)
             putString("home_devices", s.homeDevices.joinToString("|"))
+            putBoolean("home_switches_locked", s.homeSwitchesLocked)
             putInt("last_page", s.lastPage)
             putString("clock_face", s.clockFace.name)
             ClockFace.entries.forEach { face ->
                 val v = s.clockColors[face]
                 if (v != null) putInt("color_${face.name}", v) else remove("color_${face.name}")
+                val font = s.clockFonts[face]
+                if (font != null) putString("font_${face.name}", font.name) else remove("font_${face.name}")
+                val look = s.clockLooks[face]
+                if (look != null) putString("look_${face.name}", look.name) else remove("look_${face.name}")
             }
-            putString("photo_source", s.photoSource.name)
-            putStringSet("photo_albums", s.photoAlbums)
+            // Older versions could show phone albums; those choices are gone.
+            remove("photo_source")
+            remove("photo_albums")
             putInt("photo_interval", s.photoIntervalSec)
             putBoolean("weather_device_location", s.weatherUseDeviceLocation)
             putString("weather_place", s.weatherPlace)

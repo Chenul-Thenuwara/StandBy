@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -104,6 +106,8 @@ fun FitText(
     maxSize: TextUnit = 640.sp,
     heightFactor: Float = 1f,
     alignment: Alignment = Alignment.Center,
+    /** Moves the text up by this fraction of its size (for fonts with a lot of room above the digits). */
+    raiseEm: Float = 0f,
 ) {
     BoxWithConstraints(modifier, contentAlignment = alignment) {
         val measurer = rememberTextMeasurer(cacheSize = 4)
@@ -123,7 +127,9 @@ fun FitText(
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
-            modifier = Modifier.wrapContentSize(align = alignment, unbounded = true),
+            modifier = Modifier
+                .wrapContentSize(align = alignment, unbounded = true)
+                .graphicsLayer { translationY = -raiseEm * fontSize.sp.toPx() },
         )
     }
 }
@@ -149,9 +155,9 @@ fun Modifier.bleed(amount: Dp): Modifier = layout { measurable, constraints ->
     layout(w, h) { placeable.place(-px, -px) }
 }
 
-private val SwitchOrange = Color(0xFFFFA24C)
+private val SwitchOn = Color(0xFFF2F2F5)
 
-/** On/off switch in the app's own style: white knob, orange when on. */
+/** On/off switch in the app's own style: white when on (with a black knob), grey when off. */
 @Composable
 fun NsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Switch(
@@ -159,8 +165,8 @@ fun NsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = SwitchOrange,
+            checkedThumbColor = Color(0xFF0B0B0D),
+            checkedTrackColor = SwitchOn,
             checkedBorderColor = Color.Transparent,
             uncheckedThumbColor = Color(0xFFB4B4BE),
             uncheckedTrackColor = Color(0xFF2C2C33),
@@ -169,7 +175,7 @@ fun NsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
     )
 }
 
-/** Slider in the app's own style: thin orange track and a round white knob. Tap or drag to set. */
+/** Slider in the app's own style: thin white track and a round white knob. Tap or drag to set. */
 @Composable
 fun NsSlider(
     value: Float,
@@ -206,7 +212,7 @@ fun NsSlider(
         val x = r + (size.width - 2 * r) * fraction
         val track = 6.dp.toPx()
         drawLine(Color(0xFF2C2C33), Offset(r, cy), Offset(size.width - r, cy), track, StrokeCap.Round)
-        drawLine(SwitchOrange, Offset(r, cy), Offset(x, cy), track, StrokeCap.Round)
+        drawLine(SwitchOn, Offset(r, cy), Offset(x, cy), track, StrokeCap.Round)
         drawCircle(Color.Black.copy(alpha = 0.35f), r + 1.dp.toPx(), Offset(x, cy + 1.dp.toPx()))
         drawCircle(Color.White, r, Offset(x, cy))
     }
@@ -219,3 +225,18 @@ fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier =
         indication = null,
         onClick = onClick,
     )
+
+/**
+ * How far the selfie-camera hole reaches in from the side of the screen (on StandBy the phone is
+ * sideways, so the hole is at the middle of the left or right edge). The larger side; 0 dp if none.
+ */
+@Composable
+fun rememberSideCutout(): Dp {
+    val insets = androidx.compose.foundation.layout.WindowInsets.displayCutout
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    return with(density) { maxOf(insets.getLeft(density, dir), insets.getRight(density, dir)).toDp() }
+}
+
+/** A side margin of at least [min] that also keeps content (even after the burn-in shift) off the camera hole. */
+fun clearOfCamera(min: Dp, cutout: Dp): Dp = if (cutout > 0.dp) maxOf(min, cutout + 6.dp) else min
