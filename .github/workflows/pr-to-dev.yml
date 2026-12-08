@@ -1,0 +1,32 @@
+# Pull requests from contributors go to `dev`, never straight to `main`.
+# If one is opened against `main`, this moves it to `dev` and leaves a note.
+#
+# pull_request_target runs with a token that can edit the PR, even for PRs from forks. It is safe
+# here because it never checks out or runs the PR's code: it only calls the GitHub API.
+name: Send pull requests to dev
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited]
+    branches: [main]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  retarget:
+    # The owner and collaborators may open PRs into main (for example dev -> main for a release).
+    if: >-
+      github.event.pull_request.author_association != 'OWNER' &&
+      github.event.pull_request.author_association != 'MEMBER' &&
+      github.event.pull_request.author_association != 'COLLABORATOR'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move the pull request to dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr edit "$PR" --repo "$REPO" --base dev
+          gh pr comment "$PR" --repo "$REPO" --body "Thanks for the pull request! Changes go to the \`dev\` branch first (\`main\` only gets tested releases), so this has been moved to \`dev\`. If GitHub now shows conflicts, please rebase your branch on \`dev\`. See [CONTRIBUTING.md](https://github.com/${REPO}/blob/dev/CONTRIBUTING.md)."
