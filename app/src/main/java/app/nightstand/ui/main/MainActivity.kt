@@ -115,6 +115,9 @@ import app.nightstand.home.SmartHome
 import app.nightstand.media.NowPlayingRepository
 import app.nightstand.service.StandbyService
 import app.nightstand.standby.StandbyActivity
+import app.nightstand.update.AppUpdates
+import android.content.Intent
+import kotlin.math.roundToInt
 import app.nightstand.ui.AccentColors
 import app.nightstand.ui.AccentNames
 import app.nightstand.ui.CardColor
@@ -221,6 +224,13 @@ private fun MainScreen(resumeTick: Int) {
         if (result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) refreshWeather()
     }
     val request: (Array<String>) -> Unit = { launcher.launch(it) }
+    val update by AppUpdates.state.collectAsStateWithLifecycle()
+    // Each time the app comes to the front: look for an update (at most every 12 hours), and carry on
+    // installing one if "Install unknown apps" has just been allowed.
+    LaunchedEffect(resumeTick) {
+        if (settings.checkUpdates) AppUpdates.check(ctx)
+        AppUpdates.onReturnFromPermission(ctx)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -228,6 +238,7 @@ private fun MainScreen(resumeTick: Int) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Header() }
+        if (update.needsAttention) item { UpdateBanner(update) }
         item { HeroCard(settings, status) }
         item { SectionTitle("Setup") }
         item { SetupCard(status, request) }
@@ -247,6 +258,8 @@ private fun MainScreen(resumeTick: Int) {
         item { PhotosCard(settings) }
         item { SectionTitle("Weather") }
         item { WeatherCard(settings, status, request, refreshWeather) { dialog = it } }
+        item { SectionTitle("Updates") }
+        item { UpdatesCard(settings, update) }
         item { AboutCard() }
     }
 
@@ -834,6 +847,109 @@ private fun WeatherCard(
             "Refresh",
             refresh,
         )
+    }
+}
+
+/** True when an update is on offer or under way, so it's shown at the top of the screen. */
+private val AppUpdates.State.needsAttention: Boolean
+    get() = this is AppUpdates.State.Available || this is AppUpdates.State.Downloading ||
+        this is AppUpdates.State.NeedsPermission || this is AppUpdates.State.Installing ||
+        (this is AppUpdates.State.Failed && release != null)
+
+/** A new version, with the button that installs it (and its progress). */
+@Composable
+private fun UpdateBanner(state: AppUpdates.State) {
+    val ctx = LocalContext.current
+    SettingsCard {
+        val (title, detail) = when (state) {
+            is AppUpdates.State.Available -> "Nightstand ${state.release.version} is available" to
+                "You have ${AppUpdates.currentVersion(ctx)}. Your settings are kept."
+            is AppUpdates.State.Downloading -> "Downloading ${state.release.version}…" to
+                "${(state.progress * 100).roundToInt()}%"
+            is AppUpdates.State.NeedsPermission -> "One step first" to
+                "Allow Nightstand to install its updates: turn on \"Allow from this source\", then come back."
+            is AppUpdates.State.Installing -> "Installing ${state.release.version}…" to
+                "Tap Update (or Install) on Android's screen. Nightstand restarts by itself."
+            is AppUpdates.State.Failed -> "The update didn't finish" to state.message
+            else -> return@SettingsCard
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Dim, fontSize = 13.sp)
+            if (state is AppUpdates.State.Downloading) {
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { state.progress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    trackColor = Color(0xFF2C2C33),
+                )
+            }
+        }
+        val release = when (state) {
+            is AppUpdates.State.Available -> state.release
+            is AppUpdates.State.NeedsPermission -> state.release
+            is AppUpdates.State.Failed -> state.release
+            else -> null
+        }
+        if (release != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = {
+                        AppUpdates.cancelNotification(ctx)
+                        if (state is AppUpdates.State.NeedsPermission) AppUpdates.openInstallPermission(ctx)
+                        else AppUpdates.install(ctx, release)
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        when (state) {
+                            is AppUpdates.State.NeedsPermission -> "Allow"
+                            is AppUpdates.State.Failed -> "Try again"
+                            else -> "Update"
+                        },
+                    )
+                }
+                if (release.pageUrl.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(release.pageUrl)))
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("What's new") }
+                }
+            }
+        }
+    }
+}
+
+/** Automatic update checks, and checking now. */
+@Composable
+private fun UpdatesCard(s: StandbySettings, state: AppUpdates.State) {
+    val ctx = LocalContext.current
+    SettingsCard {
+        SwitchRow(
+            "Check for updates",
+            "Looks for a new version on GitHub twice a day and tells you. Only GitHub is contacted.",
+            s.checkUpdates,
+        ) { on -> SettingsStore.update { it.copy(checkUpdates = on) } }
+        ActionRow(
+            "Check now",
+            when (state) {
+                AppUpdates.State.Checking -> "Checking…"
+                AppUpdates.State.UpToDate -> "You have the latest version (${AppUpdates.currentVersion(ctx)})."
+                is AppUpdates.State.Available -> "Version ${state.release.version} is available. See the top of this page."
+                is AppUpdates.State.Failed -> state.message
+                is AppUpdates.State.Downloading, is AppUpdates.State.Installing -> "Updating…"
+                is AppUpdates.State.NeedsPermission -> "Waiting for permission to install."
+                AppUpdates.State.Idle -> "Version ${AppUpdates.currentVersion(ctx)}"
+            },
+        ) { AppUpdates.check(ctx, force = true) }
     }
 }
 
