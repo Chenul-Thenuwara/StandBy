@@ -101,6 +101,11 @@ object LyricsRepository {
         if (key == currentKey) return
         currentKey = key
         job?.cancel()
+        // Ads and podcasts have no lyrics: don't send them off to be looked up.
+        if (isAdOrTalk(np)) {
+            _state.value = LyricsState.NotFound
+            return
+        }
         memory[key]?.let {
             _state.value = it
             return
@@ -250,11 +255,25 @@ object LyricsRepository {
         a.split(Regex("""\s*(?:,|&| feat\.? | ft\.? | x | with )\s*""", RegexOption.IGNORE_CASE))
             .firstOrNull()?.trim()?.ifBlank { a } ?: a
 
-    /** Drops "(feat. …)", "[Remastered 2011]", "- Single Version" and the like. */
+    /**
+     * Drops "(feat. …)", "[Remastered 2011]", and the "- 2011 Remaster", "- Radio Edit",
+     * "- From \"Film\"" or "- Live at …" endings Spotify puts on its titles.
+     */
     private fun cleanTitle(t: String): String {
         var s = t.replace(Regex("""\s*[(\[](?:feat|ft|with|from|remaster|live|explicit|clean|bonus|single|radio|album|deluxe|mono|stereo|\d{4} remaster)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), "")
-        s = s.replace(Regex("""\s+-\s+(?:remaster|live|single|radio|mono|stereo|\d{4} remaster).*$""", RegexOption.IGNORE_CASE), "")
+        s = s.replace(Regex("""\s+-\s+(?:.*\b(?:remaster(?:ed)?|live|single|radio|mono|stereo|edit|version|from|bonus|acoustic|demo|recorded at|sped up|slowed)\b.*)$""", RegexOption.IGNORE_CASE), "")
         return s.trim().ifBlank { t }
+    }
+
+    /**
+     * Spotify's ads ("Advertisement", or the advertiser, by "Spotify") and podcast episodes
+     * (much longer than a song) have no lyrics.
+     */
+    private fun isAdOrTalk(np: NowPlaying): Boolean {
+        val title = np.title.trim().lowercase()
+        val artist = np.artist.trim().lowercase()
+        if (title == "advertisement" || title == "spotify" || (artist == "spotify" && np.album.isBlank())) return true
+        return np.durationMs > 20 * 60_000L
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
