@@ -45,4 +45,14 @@ object NextAlarm {
         val time = prefs.getLong("time", 0L)
         return if (time > now) WakeAlarm(time, prefs.getString("pkg", null), null) else null
     }
+
+    /**
+     * When [current] knows no alarm but Android does have one from another app (a Calendar
+     * reminder, say), that one: it's what hides the Google Clock alarm until it has passed.
+     */
+    fun hiddenBehind(context: Context): WakeAlarm? {
+        if (current(context) != null) return null
+        val info = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return null
+        return WakeAlarm(info.triggerTime, info.showIntent?.creatorPackage, null)
+    }
 }

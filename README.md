@@ -95,7 +95,7 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 ### Widgets
 
 - **Calendar** and **Up Next** show your Google Calendar events. Tap an event to open it.
-- **Alarm** shows your next Google Clock alarm. It skips calendar reminders and other clock apps' alarms, such as Xiaomi Clock's Bedtime.
+- **Alarm** shows your next Google Clock alarm. It skips calendar reminders and other clock apps' alarms, such as Xiaomi Clock's Bedtime. Android shares only one "next alarm", so while a calendar reminder is ahead of yours the widget says so, and shows your alarm again once the reminder has passed.
 - **Weather** shows the current weather and the forecast from [Open-Meteo](https://open-meteo.com). It needs no account and no API key.
 - **Home** shows switches for your smart-home devices:
   - **Google Home** lights, plugs and fans. These need the setup in [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md).
