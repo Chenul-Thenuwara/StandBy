@@ -325,12 +325,12 @@ class StandbyController(
         }
     }
 
-    /** Opens the first of [intents] that some app on the phone can handle. */
-    /** Flips a Google Home switch; asks to unlock first unless switches are allowed while locked. */
+    /** Flips a smart-home switch; asks to unlock first unless switches are allowed while locked. */
     fun toggleHome(tile: HomeTile, allowWhileLocked: Boolean) {
         if (allowWhileLocked) SmartHome.toggle(tile) else activity.runUnlocked { SmartHome.toggle(tile) }
     }
 
+    /** Opens the first of [intents] that some app on the phone can handle. */
     fun openFirst(intents: List<Intent>) {
         if (intents.isEmpty()) return
         activity.runUnlocked {

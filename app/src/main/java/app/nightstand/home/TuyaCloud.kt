@@ -256,10 +256,18 @@ object TuyaCloud {
         return out.sortedBy { it.first.name.lowercase() }
     }
 
+    private val SAFE_ID = Regex("[A-Za-z0-9_-]{1,64}")
+
     private val switchCandidates = listOf("switch_led", "switch", "switch_1", "led_switch", "switch_main", "power", "switch_on")
 
     private fun tileOf(d: JSONObject): Pair<HomeTile, String>? {
-        val id = d.optString("id").ifEmpty { return null }
+        // The id goes into request paths, so take only plain ids.
+        val id = d.optString("id").takeIf { it.matches(SAFE_ID) } ?: return null
+        // Only lights, plugs, fans, air conditioners and TVs. Switches can work without unlocking,
+        // so anything else with an on/off data point (door locks, garage doors, alarms, valves,
+        // sirens, ...) is never offered on StandBy.
+        val kind = kindOf(d.optString("category"))
+        if (kind == DeviceKind.OTHER) return null
         val status = d.optJSONArray("status") ?: JSONArray()
         val bools = LinkedHashMap<String, Boolean>()
         for (i in 0 until status.length()) {
@@ -272,7 +280,7 @@ object TuyaCloud {
             id = PREFIX + id,
             name = d.optString("name").ifBlank { "Tuya device" },
             room = "",
-            kind = kindOf(d.optString("category")),
+            kind = kind,
             on = bools[code],
             online = d.optBoolean("online", true),
         )
