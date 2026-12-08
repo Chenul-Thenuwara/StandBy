@@ -11,3 +11,7 @@ captures/
 keystore.properties
 keystore/
 *.jks
+
+# Built APKs are published on GitHub Releases, not stored in the repo
+*.apk
+
