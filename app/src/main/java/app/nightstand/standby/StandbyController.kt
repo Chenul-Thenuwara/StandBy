@@ -32,6 +32,8 @@ import app.nightstand.core.SettingsStore
 import app.nightstand.core.StandbyRuntime
 import app.nightstand.core.StandbySettings
 import app.nightstand.data.WeatherRepository
+import app.nightstand.home.HomeTile
+import app.nightstand.home.SmartHome
 import app.nightstand.media.NowPlayingRepository
 import app.nightstand.ui.main.MainActivity
 import kotlinx.coroutines.Job
@@ -116,6 +118,11 @@ class StandbyController(
             }
         }
         jobs += scope.launch { night.collect { applyNight(it) } }
+        // Full-screen player in the daytime: keep 60 Hz for smooth lyrics. Otherwise the panel slows down.
+        jobs += scope.launch {
+            kotlinx.coroutines.flow.combine(nowPlayingOpen, night) { open, n -> open && !n }
+                .collect { activity.setKeepSmooth(it) }
+        }
         jobs += scope.launch {
             while (true) {
                 WeatherRepository.refreshIfStale(activity)
@@ -319,6 +326,11 @@ class StandbyController(
     }
 
     /** Opens the first of [intents] that some app on the phone can handle. */
+    /** Flips a Google Home switch; asks to unlock first unless switches are allowed while locked. */
+    fun toggleHome(tile: HomeTile, allowWhileLocked: Boolean) {
+        if (allowWhileLocked) SmartHome.toggle(tile) else activity.runUnlocked { SmartHome.toggle(tile) }
+    }
+
     fun openFirst(intents: List<Intent>) {
         if (intents.isEmpty()) return
         activity.runUnlocked {

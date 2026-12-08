@@ -25,6 +25,11 @@ data class PostureState(
     val lastMotionAt: Long = 0L,
     /** elapsedRealtime of the last accelerometer sample. */
     val lastSampleAt: Long = 0L,
+    /**
+     * Which long edge is down while on its side: +1 when the top of the phone points left (the
+     * screen's usual ROTATION_90), -1 when it points right (ROTATION_270), 0 when not known.
+     */
+    val side: Int = 0,
 )
 
 /**
@@ -106,6 +111,11 @@ object PostureMonitor : SensorEventListener {
             since = if (posture != current.posture) now else current.since,
             lastMotionAt = if (jolt) now else current.lastMotionAt,
             lastSampleAt = now,
+            side = when {
+                gx > 3f -> 1
+                gx < -3f -> -1
+                else -> current.side
+            },
         )
     }
 
