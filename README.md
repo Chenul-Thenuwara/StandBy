@@ -264,9 +264,9 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
    ```
 4. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
    ```powershell
-   git tag v1.22
+   git tag v1.23
    git push origin main --tags
-   gh release create v1.22 Nightstand.apk --title "Nightstand 1.22" --generate-notes
+   gh release create v1.23 Nightstand.apk --title "Nightstand 1.23" --generate-notes
    ```
    Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
 
