@@ -162,6 +162,9 @@ fun StandbyRoot(controller: StandbyController) {
                 onOpen = { n -> controller.openPendingIntent(n.contentIntent, n.packageName) },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
             )
+
+            // Calls go on top of everything.
+            CallLayer(controller)
         }
     }
 }
