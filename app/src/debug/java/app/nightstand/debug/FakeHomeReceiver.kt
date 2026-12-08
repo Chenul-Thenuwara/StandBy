@@ -11,6 +11,7 @@ import app.nightstand.home.SmartHome
  * Debug builds only: fills the Home widget with made-up devices (an emulator has no Google Home).
  *   adb shell am broadcast -n app.nightstand/app.nightstand.debug.FakeHomeReceiver -a app.nightstand.debug.HOME
  *   ... -a app.nightstand.debug.HOME_OFF   (back to "not connected")
+ *   ... -a app.nightstand.debug.TUYA_SELFTEST   (logs whether Tuya signing matches Tuya's examples)
  */
 class FakeHomeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -26,6 +27,8 @@ class FakeHomeReceiver : BroadcastReceiver() {
                 ),
             )
             "app.nightstand.debug.HOME_OFF" -> SmartHome.showSamples(null)
+            // Checks Tuya request signing against Tuya's documented examples.
+            "app.nightstand.debug.TUYA_SELFTEST" -> android.util.Log.i("TuyaCloud", "selfTest=" + app.nightstand.home.TuyaCloud.selfTest())
         }
     }
 }

@@ -39,6 +39,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -83,7 +85,19 @@ object SmartHome {
     private var watchJob: Job? = null
 
     private val _state = MutableStateFlow<HomeState>(HomeState.Loading)
-    val state: StateFlow<HomeState> = _state.asStateFlow()
+    /** Google Home on its own, for its settings. */
+    val googleState: StateFlow<HomeState> = _state.asStateFlow()
+
+    /**
+     * Everything the Home widget can switch: Google Home's devices plus Tuya's (see [TuyaCloud]).
+     * A Tuya device with the same name as a Google one is left out, so nothing shows twice.
+     */
+    val state: StateFlow<HomeState> = combine(_state, TuyaCloud.tiles) { google, tuya ->
+        if (tuya.isEmpty()) return@combine google
+        val fromGoogle = (google as? HomeState.Connected)?.devices.orEmpty()
+        val names = fromGoogle.map { it.name.trim().lowercase() }.toSet()
+        HomeState.Connected(fromGoogle + tuya.filter { it.name.trim().lowercase() !in names })
+    }.stateIn(scope, SharingStarted.Eagerly, HomeState.Loading)
 
     /** The OnOff trait of every device on screen, by device id, for sending commands. */
     private val switches = HashMap<String, OnOff>()
@@ -130,6 +144,7 @@ object SmartHome {
 
     /** Starts following the home's devices (safe to call again). */
     fun start(context: Context) {
+        TuyaCloud.start(context)
         if (watchJob?.isActive == true || samples != null) return
         val c = client(context)
         if (c == null) {
@@ -159,6 +174,24 @@ object SmartHome {
                 _state.value = HomeState.Failed(t.message ?: "Couldn't reach Google Home")
             }
         }
+    }
+
+    /**
+     * Asks Google again when the last answer was empty or failed. Google can answer with no devices
+     * while the app is in the background (for example started behind the lock screen) and not update
+     * it later, so this runs whenever a screen of the app comes to the front.
+     */
+    fun refresh(context: Context) {
+        TuyaCloud.start(context)
+        TuyaCloud.refresh()
+        if (samples != null) return
+        val s = _state.value
+        if ((s is HomeState.Connected && s.devices.isEmpty()) || s is HomeState.Failed) {
+            stopFollowing()
+            watchJob?.cancel()
+            watchJob = null
+        }
+        start(context)
     }
 
     /**
@@ -292,6 +325,10 @@ object SmartHome {
     }
 
     fun toggle(tile: HomeTile) {
+        if (tile.id.startsWith(TuyaCloud.PREFIX)) {
+            TuyaCloud.toggle(tile)
+            return
+        }
         samples?.let { list ->
             samples = list.map { if (it.id == tile.id) it.copy(on = it.on != true) else it }
             _state.value = HomeState.Connected(samples!!)
