@@ -108,6 +108,11 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 ### Also included
 
 - **Night mode**: in a dark room everything turns dim red. It uses the light sensor, or a schedule, or stays on all the time.
+- **Alarms and timers**:
+  - When an alarm rings, StandBy shows the time in huge digits with big **Snooze** and **Stop** buttons. When a timer runs out, it shows **Stop** and **+1 min**. These are the clock app's own buttons, so this works with Google Clock and other clock apps.
+  - Night mode's red and dimming let go while it rings, so you can see what you're pressing.
+  - **Sunrise before alarms**: for the 10 minutes before your alarm, a warm light rises from the bottom of the screen and slowly gets brighter, like the sun coming up. You can turn it off in **Settings → Display**.
+  - StandBy never opens on top of the clock app's own alarm screen. Once the alarm stops and the phone is still docked, StandBy comes back.
 - **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on.
 - **Calls**:
   - When a call comes in, StandBy shows the caller in big letters, with **Answer** and **Decline** buttons. This works for phone calls and for apps like WhatsApp, Telegram and Meet.
