@@ -74,6 +74,8 @@ data class StandbySettings(
     val nightEndMinutes: Int = 7 * 60,
     val dimAtNight: Boolean = true,
     val nightBrightness: Float = 0.05f,
+    /** For the last minutes before a Google Clock alarm, the screen lights up warm like a sunrise. */
+    val sunriseWake: Boolean = true,
     val burnInProtection: Boolean = true,
     val showNotifications: Boolean = true,
     val notificationPreviews: Boolean = false,
@@ -206,6 +208,7 @@ object SettingsStore {
             nightEndMinutes = p.getInt("night_end", d.nightEndMinutes),
             dimAtNight = p.getBoolean("dim_night", d.dimAtNight),
             nightBrightness = p.getFloat("night_brightness", d.nightBrightness),
+            sunriseWake = p.getBoolean("sunrise_wake", d.sunriseWake),
             burnInProtection = p.getBoolean("burn_in", d.burnInProtection),
             showNotifications = p.getBoolean("show_notifications", d.showNotifications),
             notificationPreviews = p.getBoolean("notification_previews", d.notificationPreviews),
@@ -249,6 +252,7 @@ object SettingsStore {
             putInt("night_end", s.nightEndMinutes)
             putBoolean("dim_night", s.dimAtNight)
             putFloat("night_brightness", s.nightBrightness)
+            putBoolean("sunrise_wake", s.sunriseWake)
             putBoolean("burn_in", s.burnInProtection)
             putBoolean("show_notifications", s.showNotifications)
             putBoolean("notification_previews", s.notificationPreviews)

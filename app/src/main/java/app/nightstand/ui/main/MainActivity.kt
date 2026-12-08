@@ -640,6 +640,11 @@ private fun DisplayCard(s: StandbySettings) {
                 SettingsStore.update { it.copy(nightBrightness = v) }
             }
         }
+        SwitchRow(
+            "Sunrise before alarms",
+            "For 10 minutes before your alarm, the screen slowly lights up warm, like the sun coming up.",
+            s.sunriseWake,
+        ) { v -> SettingsStore.update { it.copy(sunriseWake = v) } }
         SwitchRow("Prevent burn-in", "Moves everything a few pixels now and then.", s.burnInProtection) { v ->
             SettingsStore.update { it.copy(burnInProtection = v) }
         }

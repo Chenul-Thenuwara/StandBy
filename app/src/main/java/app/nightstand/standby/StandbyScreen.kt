@@ -82,6 +82,7 @@ fun StandbyRoot(controller: StandbyController) {
         val playing by NowPlayingRepository.state.collectAsStateWithLifecycle()
         val nowPlayingOpen by controller.nowPlayingOpen.collectAsStateWithLifecycle()
         val battery by StandbyRuntime.battery.collectAsStateWithLifecycle()
+        val sunrise by controller.sunrise.collectAsStateWithLifecycle()
         val h24 = rememberIs24h(settings.timeFormat)
 
         AutoNowPlaying(controller, playing, nowPlayingOpen)
@@ -147,6 +148,9 @@ fun StandbyRoot(controller: StandbyController) {
                 }
             }
 
+            // Sunrise wake: warm light over everything in the minutes before an alarm.
+            SunriseGlow(sunrise)
+
             HorizontalDots(
                 count = pages.size,
                 current = pager.currentPage,
@@ -163,7 +167,8 @@ fun StandbyRoot(controller: StandbyController) {
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
             )
 
-            // Calls go on top of everything.
+            // A ringing alarm or timer, then calls on top of everything.
+            AlarmLayer(controller, h24)
             CallLayer(controller)
         }
     }

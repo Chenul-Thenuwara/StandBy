@@ -40,6 +40,8 @@ object NotificationFeed {
         Notification.CATEGORY_PROGRESS,
         Notification.CATEGORY_SYSTEM,
         Notification.CATEGORY_STATUS,
+        // Alarms and timers have their own screen on StandBy (AlarmLayer) and the Alarm widget.
+        Notification.CATEGORY_ALARM,
     )
 
     fun onPosted(ctx: Context, sbn: StatusBarNotification, rankingMap: NotificationListenerService.RankingMap?) {
@@ -49,6 +51,7 @@ object NotificationFeed {
         if (sbn.isOngoing || !sbn.isClearable) return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.category in ignoredCategories) return
+        if (AlarmFeed.isAftermath(sbn)) return
         val extras = n.extras
         if (extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return
         var override = NotificationListenerService.Ranking.VISIBILITY_NO_OVERRIDE

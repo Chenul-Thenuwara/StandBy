@@ -34,6 +34,8 @@ import app.nightstand.core.StandbySettings
 import app.nightstand.data.WeatherRepository
 import app.nightstand.home.HomeTile
 import app.nightstand.home.SmartHome
+import app.nightstand.data.NextAlarm
+import app.nightstand.media.AlarmFeed
 import app.nightstand.media.NowPlayingRepository
 import app.nightstand.ui.main.MainActivity
 import kotlinx.coroutines.Job
@@ -53,6 +55,12 @@ class StandbyController(
 
     val night = MutableStateFlow(false)
     val nowPlayingOpen = MutableStateFlow(false)
+
+    /**
+     * Sunrise wake: 0 until the last [SUNRISE_MS] before the next alarm, then rising to 1 by the
+     * time it rings. The screen draws a warm glow by it, and night mode's red and dimming let go.
+     */
+    val sunrise = MutableStateFlow(0f)
 
     private val handler = Handler(Looper.getMainLooper())
     private val sensorManager = activity.getSystemService(SensorManager::class.java)
@@ -108,7 +116,8 @@ class StandbyController(
             SettingsStore.flow.collect {
                 applyKeepScreenOn(it)
                 evaluateNight()
-                applyBrightness(night.value)
+                updateSunrise()
+                applyBrightness()
             }
         }
         jobs += scope.launch {
@@ -117,7 +126,20 @@ class StandbyController(
                 delay(30_000)
             }
         }
-        jobs += scope.launch { night.collect { applyNight(it) } }
+        jobs += scope.launch { night.collect { refreshLook() } }
+        jobs += scope.launch {
+            while (true) {
+                updateSunrise()
+                delay(10_000)
+            }
+        }
+        // A ringing alarm lifts night mode, so its screen is bright enough to wake to.
+        jobs += scope.launch {
+            AlarmFeed.alarm.collect {
+                updateSunrise()
+                refreshLook()
+            }
+        }
         // Full-screen player in the daytime: keep 60 Hz for smooth lyrics. Otherwise the panel slows down.
         jobs += scope.launch {
             kotlinx.coroutines.flow.combine(nowPlayingOpen, night) { open, n -> open && !n }
@@ -236,21 +258,52 @@ class StandbyController(
         if (night.value != on) night.value = on
     }
 
-    private fun applyNight(on: Boolean) {
-        nightAnimator?.cancel()
-        nightAnimator = ValueAnimator.ofFloat(nightFraction, if (on) 1f else 0f).apply {
-            duration = 1_400
-            addUpdateListener { setNightFraction(it.animatedValue as Float) }
-            start()
+    // --- Sunrise wake ---------------------------------------------------------------------------
+
+    private fun updateSunrise() {
+        val s = SettingsStore.current
+        val p = when {
+            !s.sunriseWake -> 0f
+            else -> {
+                val next = runCatching { NextAlarm.current(activity) }.getOrNull()?.time ?: 0L
+                val left = next - System.currentTimeMillis()
+                if (next > 0 && left in 1..SUNRISE_MS) 1f - left.toFloat() / SUNRISE_MS else 0f
+            }
         }
-        applyBrightness(on)
+        if (kotlin.math.abs(p - sunrise.value) > 0.001f) {
+            sunrise.value = p
+            refreshLook()
+        }
     }
 
-    private fun applyBrightness(on: Boolean) {
+    /** How red the screen should be now: night mode, eased off by the sunrise and a ringing alarm. */
+    private fun nightTarget(): Float {
+        if (!night.value || AlarmFeed.alarm.value != null) return 0f
+        // The red lets go over the second half of the sunrise, so the light turns orange, then warm.
+        return 1f - ((sunrise.value - 0.4f) / 0.6f).coerceIn(0f, 1f)
+    }
+
+    private fun refreshLook() {
+        val target = nightTarget()
+        if (kotlin.math.abs(target - nightFraction) > 0.001f) {
+            nightAnimator?.cancel()
+            nightAnimator = ValueAnimator.ofFloat(nightFraction, target).apply {
+                duration = 1_400
+                addUpdateListener { setNightFraction(it.animatedValue as Float) }
+                start()
+            }
+        }
+        applyBrightness()
+    }
+
+    private fun applyBrightness() {
         val s = SettingsStore.current
         val lp = activity.window.attributes
-        lp.screenBrightness = if (on && s.dimAtNight) {
-            s.nightBrightness.coerceIn(0.01f, 1f)
+        lp.screenBrightness = if (night.value && s.dimAtNight) {
+            val dim = s.nightBrightness.coerceIn(0.01f, 1f)
+            // Brighter through the sunrise, and bright enough to wake to while the alarm rings.
+            val wake = if (AlarmFeed.alarm.value != null) 1f else sunrise.value
+            dim + (maxOf(dim, WAKE_BRIGHTNESS) - dim) * wake
         } else {
             WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
@@ -289,8 +342,8 @@ class StandbyController(
     // --- Opening things (needs unlock) ----------------------------------------------------------
 
     /**
-     * Presses a call app's Answer, Decline or Hang up button. Calls are answered from the lock
-     * screen as usual, so this doesn't ask to unlock first. False if the call app refused it.
+     * Presses a call app's Answer, Decline or Hang up button, or a clock app's Snooze or Stop. Both
+     * work from the lock screen as usual, so this doesn't ask to unlock first. False if refused.
      */
     fun sendCallAction(pi: PendingIntent?): Boolean {
         if (pi == null) return false
@@ -405,4 +458,12 @@ class StandbyController(
     }
 
     val isManual: Boolean get() = manual
+
+    private companion object {
+        /** How long the sunrise takes before an alarm. */
+        const val SUNRISE_MS = 10 * 60_000L
+
+        /** Screen brightness the sunrise ends at, and while an alarm rings at night. */
+        const val WAKE_BRIGHTNESS = 0.6f
+    }
 }
