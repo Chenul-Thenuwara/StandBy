@@ -3,7 +3,10 @@ package app.nightstand.standby
 import android.app.AlarmManager
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
+import android.os.Build
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
@@ -600,12 +603,33 @@ private fun Globe(
     val spin = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     var moving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Drawn at the globe's real size on screen (capped), so the map stays sharp.
+    // Android 13+: drawn on the GPU at full sharpness on every frame. Older phones (or if that
+    // fails) draw it on the CPU below, smaller while it moves.
+    var gpuFailed by remember { mutableStateOf(Build.VERSION.SDK_INT < 33) }
+    val gpuGlobe by produceState<GlobeShader?>(null) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            value = withContext(Dispatchers.IO) { GlobeShader.load(ctx) }
+            if (value == null) gpuFailed = true
+        }
+    }
+    val borderLines by produceState<BorderLines?>(null) {
+        value = withContext(Dispatchers.IO) { EarthData.borders(ctx)?.let { BorderLines(it) } }
+    }
+    val globePaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
+    val borderPaint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            color = android.graphics.Color.argb(150, 235, 242, 255)
+        }
+    }
+    // CPU fallback: drawn at the globe's real size on screen (capped), so the map stays sharp.
     var sizePx by remember { mutableIntStateOf(0) }
     val renderPx = (sizePx * 0.92f).roundToInt().coerceIn(0, 1100)
     var rendered by remember { mutableStateOf<GlobeFrame?>(null) }
-    LaunchedEffect(renderPx, centerLat, homeLon) {
-        if (renderPx < 32) return@LaunchedEffect
+    LaunchedEffect(renderPx, centerLat, homeLon, gpuFailed) {
+        if (!gpuFailed || renderPx < 32) return@LaunchedEffect
         // conflate: while one frame is being drawn, only the newest position waits for the next.
         snapshotFlow { Triple(tickState.value, spin.value, moving) }
             .conflate()
@@ -619,9 +643,6 @@ private fun Globe(
                 rendered = GlobeFrame(image, lat, lon)
             }
     }
-    val image = rendered?.image
-    val centerLon = rendered?.lon
-    val viewLat = rendered?.lat ?: centerLat
     val measurer = rememberTextMeasurer(cacheSize = 8)
     Canvas(
         modifier
@@ -659,15 +680,36 @@ private fun Globe(
             ),
             radius = r * 1.12f, center = c,
         )
-        image?.let {
+        val gpu = gpuGlobe
+        val viewLat: Double
+        val centerLon: Double
+        if (gpu != null) {
+            // Reading the spin here redraws (without recomposing) on every frame of a drag.
+            val off = spin.value
+            viewLat = (centerLat + off.y).coerceIn(-85.0, 85.0)
+            centerLon = homeLon + off.x
+            gpu.update(c.x, c.y, r, viewLat, centerLon, now.toInstant())
+            // Set afresh each frame so the paint picks up the new uniforms.
+            globePaint.shader = null
+            globePaint.shader = gpu.shader
+            drawIntoCanvas { canvas ->
+                canvas.nativeCanvas.drawCircle(c.x, c.y, r + 1f, globePaint)
+                borderLines?.let { lines ->
+                    borderPaint.strokeWidth = maxOf(1f, r / 260f)
+                    canvas.nativeCanvas.drawPath(lines.path(c.x, c.y, r, viewLat, centerLon), borderPaint)
+                }
+            }
+        } else {
+            val frame = rendered ?: return@Canvas
             drawImage(
-                it,
+                frame.image,
                 dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()),
                 dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()),
                 filterQuality = FilterQuality.High,
             )
+            viewLat = frame.lat
+            centerLon = frame.lon
         }
-        if (centerLon == null) return@Canvas
         val phi0 = Math.toRadians(viewLat)
         val lam0 = Math.toRadians(centerLon)
         fun project(lat: Double, lon: Double): Offset? {

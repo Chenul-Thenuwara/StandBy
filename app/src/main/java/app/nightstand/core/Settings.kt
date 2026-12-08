@@ -96,6 +96,8 @@ data class StandbySettings(
     val homeDevices: List<String> = emptyList(),
     /** Let the Home widget's switches work without unlocking (like the iPhone). Off: unlock first. */
     val homeSwitchesLocked: Boolean = true,
+    /** Look for a newer version on GitHub Releases now and then, and offer it. */
+    val checkUpdates: Boolean = true,
     // Views
     val lastPage: Int = 0,
     val clockFace: ClockFace = ClockFace.DIGITAL,
@@ -216,6 +218,7 @@ object SettingsStore {
             smartRotate = p.getBoolean("smart_rotate", d.smartRotate),
             homeDevices = p.getString("home_devices", null)?.split('|')?.filter { it.isNotBlank() } ?: d.homeDevices,
             homeSwitchesLocked = p.getBoolean("home_switches_locked", d.homeSwitchesLocked),
+            checkUpdates = p.getBoolean("check_updates", d.checkUpdates),
             lastPage = p.getInt("last_page", d.lastPage),
             clockFace = p.enumOf("clock_face", d.clockFace),
             clockColors = colors,
@@ -259,6 +262,7 @@ object SettingsStore {
             putBoolean("smart_rotate", s.smartRotate)
             putString("home_devices", s.homeDevices.joinToString("|"))
             putBoolean("home_switches_locked", s.homeSwitchesLocked)
+            putBoolean("check_updates", s.checkUpdates)
             putInt("last_page", s.lastPage)
             putString("clock_face", s.clockFace.name)
             ClockFace.entries.forEach { face ->

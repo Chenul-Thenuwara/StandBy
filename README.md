@@ -23,6 +23,7 @@ Put your phone on the charger, turn it on its side, and it becomes a beautiful n
 - [Setup on Xiaomi, Redmi and POCO](#setup-on-xiaomi-redmi-and-poco-hyperos--miui)
 - [Everyday use](#everyday-use)
 - [Building from source](#building-from-source)
+- [Contributing](#contributing)
 - [Publishing a release](#publishing-a-release)
 - [Privacy](#privacy)
 - [Credits and licence](#credits-and-licence)
@@ -139,7 +140,15 @@ adb install -r Nightstand.apk
 
 ### Updating
 
-Download the new `Nightstand.apk` from Releases and install it over the old one. Your settings stay. Every release is signed with the same key, so Android accepts it as an update.
+From version 1.21, Nightstand updates itself from this project's GitHub Releases:
+
+- It checks for a new release when you open the app, and about twice a day in the background while StandBy is set up. You can turn this off in **Settings → Updates**, or tap **Check now**.
+- When there's a new version, a card at the top of the app (and a notification) says so. Tap **Update**.
+- The first time, Android asks you to let Nightstand **install unknown apps**. Turn on **Allow from this source** and go back. Nightstand downloads the update and Android asks **"Update this app?"** Tap **Update**.
+- Before installing, Nightstand checks that the download is a newer Nightstand signed with the same key as yours. If it isn't, it won't install it.
+- Your settings stay.
+
+On 1.20 or older, install the new `Nightstand.apk` from Releases by hand once, the same way as a first install. After that it updates itself. Every release is signed with the same key, so Android accepts it as an update.
 
 > If Android says **"App not installed"** or **"package conflicts"**, you have a copy signed with a different key, for example one you built yourself. Uninstall that copy first, then install again.
 
@@ -224,21 +233,33 @@ app/src/main/java/app/nightstand/
 └── ui/        theme, shared components, settings screen
 ```
 
+## Contributing
+
+Contributions are welcome. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first.
+
+| Branch | What it's for |
+|---|---|
+| `dev` | Ongoing work. Open pull requests against `dev`. |
+| `main` | Released code only. It changes only when `dev` is merged in for a release. |
+
+Pull requests from outside contributors that target `main` are moved to `dev` automatically.
+
 ## Publishing a release
 
-Releases are how people get the app, so each one carries a signed `Nightstand.apk`.
+Releases are how people get the app, so each one carries a signed `Nightstand.apk`. Installed copies look for the **latest release** and its `.apk` asset, so every release needs both a `vX.Y` tag and a `Nightstand.apk` asset, or the app won't find it.
 
-1. Raise `versionCode` (by 1) and `versionName` in `app/build.gradle.kts`.
-2. Build and check the signed APK:
+1. Merge `dev` into `main`.
+2. Raise `versionCode` (by 1) and `versionName` in `app/build.gradle.kts`.
+3. Build and check the signed APK:
    ```powershell
    .\gradlew.bat :app:assembleRelease
    Copy-Item app\build\outputs\apk\release\app-release.apk Nightstand.apk
    ```
-3. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
+4. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
    ```powershell
-   git tag v1.20
+   git tag v1.21
    git push origin main --tags
-   gh release create v1.20 Nightstand.apk --title "Nightstand 1.20" --generate-notes
+   gh release create v1.21 Nightstand.apk --title "Nightstand 1.21" --generate-notes
    ```
    Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
 
@@ -251,6 +272,7 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
   - the **weather** lookup. It uses only your approximate location, or the city you pick.
   - the **lyrics** lookup. It sends only the song's name, artist, album and length, and each song is looked up once.
   - the **Google Home** and **Tuya** connections, if you turn them on.
+  - the **update check**, which asks GitHub for this project's latest release (you can turn it off). Updates are downloaded from GitHub only.
 - Tuya keys are stored encrypted with the Android Keystore, left out of backups, and sent only to Tuya.
 - Photos: Nightstand only sees the photos you choose, and keeps its own small copy of each so they show offline.
 - Google backup saves only Nightstand's settings.
