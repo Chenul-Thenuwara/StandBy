@@ -1,92 +1,156 @@
+<div align="center">
+
 # Nightstand
 
-A StandBy-style bedside display for Android, made for the **Redmi Note 13 Pro+ 5G** (works on any phone with Android 10 or newer).
+**A StandBy-style bedside clock for Android.**
+Put your phone on the charger, turn it on its side, and it becomes a beautiful night-stand display, even over the lock screen.
 
-Put the phone on the charger, turn it on its side, and leave it still. Nightstand opens a full-screen landscape display, even on the lock screen.
+[![Latest release](https://img.shields.io/github/v/release/Chenul-Thenuwara/StandBy?label=download&style=for-the-badge)](https://github.com/Chenul-Thenuwara/StandBy/releases/latest)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-white?style=for-the-badge)](LICENSE)
 
-## What it does
+<img src="docs/screenshots/widgets.jpg" alt="Widgets view: an analog clock next to a Now Playing card" width="820">
+
+</div>
+
+---
+
+## Contents
+
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Install](#install)
+- [Setup on Xiaomi, Redmi and POCO](#setup-on-xiaomi-redmi-and-poco-hyperos--miui)
+- [Everyday use](#everyday-use)
+- [Building from source](#building-from-source)
+- [Publishing a release](#publishing-a-release)
+- [Privacy](#privacy)
+- [Credits and licence](#credits-and-licence)
+
+## Screenshots
+
+### Clock faces
+
+Swipe up or down on the clock to change the style. Long-press it to pick a colour, a font and a look.
+
+| Solar: the sky follows the real sun | |
+|---|---|
+| <img src="docs/screenshots/solar-day.jpg" alt="Solar clock at midday"> | <img src="docs/screenshots/solar-dusk.jpg" alt="Solar clock at dusk"> |
+| <img src="docs/screenshots/solar-night.jpg" alt="Solar clock at night with stars"> | <img src="docs/screenshots/world.jpg" alt="World clock with a 3D globe"> |
+| **Analog** | **Digital** (Tall font, Outline look) |
+| <img src="docs/screenshots/analog.jpg" alt="Analog clock"> | <img src="docs/screenshots/digital-outline.jpg" alt="Digital clock in an outline font"> |
+| **Float** (Script font, gradient colours) | **Fonts, looks and colours** |
+| <img src="docs/screenshots/float-script.jpg" alt="Float clock in a script font"> | <img src="docs/screenshots/font-picker.jpg" alt="Font, look and colour picker"> |
+
+### Now Playing and night mode
+
+| Full-screen player | Night mode (dim red in a dark room) |
+|---|---|
+| <img src="docs/screenshots/now-playing.jpg" alt="Full-screen Now Playing player"> | <img src="docs/screenshots/night-mode.jpg" alt="Clock in dim red night mode"> |
+
+### Settings
+
+<p>
+<img src="docs/screenshots/settings.jpg" alt="Settings: setup checklist" width="270">
+&nbsp;
+<img src="docs/screenshots/settings-widgets.jpg" alt="Settings: Now Playing and widgets" width="270">
+</p>
+
+> The screenshots were taken on an emulator with a made-up demo song.
+
+## Features
+
+Nightstand has three views. Swipe left or right to move between them.
 
 | View | What you see | Gestures |
 |---|---|---|
-| **Widgets** | Two Smart Stacks side by side: Clock, Now Playing, Calendar, Up Next, Weather, Home, Photos, Battery, Alarm, World Clock, and Date & Moon | Swipe up or down on a stack to flip widgets. Long-press a stack to add, remove or reorder widgets, or to toggle Smart Rotate. |
-| **Photos** | Your photos as a slow-moving photo frame, with the time in the corner | Swipe up or down for the next or previous photo. Tap to hide or show the time. |
-| **Clock** | Five styles: Digital, Analog, World (a live globe with day and night), Solar (the sky follows the real sun), and Float | Swipe up or down to change the style. Long-press to change the colour. |
+| **Widgets** | Two Smart Stacks side by side: Clock, Now Playing, Calendar, Up Next, Weather, Home, Photos, Battery, Alarm, World Clock, and Date & Moon. | Swipe up or down on a stack to flip widgets. Long-press a stack to add, remove or reorder widgets, or to turn Smart Rotate on or off. |
+| **Photos** | The photos you choose, as a slow-moving photo frame, with the time in the corner. | Swipe up or down for the next or previous photo. Tap to hide or show the time. |
+| **Clock** | Five clock faces (see below). | Swipe up or down to change the face. Long-press to change the colour, font and look. |
 
-Swipe left or right to move between the three views.
+### Clock faces
 
-**Now Playing**
-- When Apple Music (or any other music app) starts playing, a full-screen player opens with:
+- **Digital**: big, simple digits.
+- **Analog**: a classic dial with the date beside it.
+- **World**: a realistic globe that turns at the Earth's real speed, seen from space with the sun to the right. Satellite colours by day, city lights by night, and country borders. Your cities are listed beside it with their time difference.
+- **Solar**: a landscape whose sky follows the real sun. It shows sunrise colours, drifting clouds, the moon in its real phase and stars at night, with sunrise and sunset times.
+- **Float**: big, soft digits in a gradient that slowly moves.
+
+Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall, Rounded, Deco, Retro, Future, Stencil, Script, Mono and Pixel. Digital and Float can also be drawn **solid**, as an **outline**, or with a soft **glow**.
+
+### Now Playing
+
+- When Apple Music, or any other music app, starts playing, a full-screen player opens. It has:
   - big album art
   - a progress bar you can drag
-  - previous, play/pause and next
-  - a volume bar (when you cast to a speaker, such as a Nest speaker, it sets the speaker's volume)
+  - previous, play/pause and next buttons
+  - a volume bar. When you cast to a speaker, such as a Nest speaker, it sets the speaker's volume.
 - **Lyrics**, timed to the song:
-  - The line being sung lights up, and you can tap a line to jump to it.
-  - Tap the speech-bubble button to switch between lyrics and the big controls.
-  - Apple Music doesn't share its own lyrics with other apps, so they come from [LRCLIB](https://lrclib.net), a free lyrics database. Most songs are there. The button is dimmed when a song has none.
-- When the player is closed, a small bubble at the top shows the song (unless the music widget is already on screen). It goes away once the music has been paused for 10 minutes. Tap it to open the player.
-- Swipe down, or tap the arrow, to close the player.
+  - The line being sung lights up. Tap a line to jump to it.
+  - Tap the speech-bubble button to switch between the lyrics and the big controls.
+  - The lyrics come from [LRCLIB](https://lrclib.net), a free lyrics database, because Apple Music doesn't share its own lyrics with other apps.
+- When the player is closed, a quiet line in the bottom-left corner shows the song and artist. Tap it to open the player again.
 
-**Smart home (Home widget)**
-- **Switches for your Google Home devices:**
-  - In Nightstand settings, under **Smart home**, tap **Connect Google Home**.
-  - Google asks you to pick your home and allow access.
-  - The Home widget then shows up to 5 lights, plugs, fans and other on/off devices. Tap one to turn it on or off, with no need to unlock.
-  - **Devices on StandBy** in settings picks which ones show, and in what order. **All devices** opens Google Home for everything else.
-- **Hey Google** (the mic button) starts your voice assistant (Gemini or Google Assistant) already listening. Say things like "Turn off the bedroom light" or "Set the AC to 24".
-- Before you connect, the widget has two buttons: **Devices** opens Google Home, and **Hey Google** works as above. Opening another app asks you to unlock first.
-- Switches need the one-time Google Cloud setup in [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md), which is done for this copy of the app.
+### Widgets
 
-**Google Calendar, Clock and Photos**
-- **Calendar** and **Up Next** show your Google Calendar events:
-  - Calendar sync must be on for your Google account (Settings → Accounts → Google).
-  - Calendars you hide in Google Calendar stay hidden here.
-  - New or changed events appear within a few seconds of syncing.
-  - Tap an event to open it in Google Calendar. Tap the Calendar widget to open today.
-- **Alarm** shows your next alarm from Google Clock (or any clock app):
-  - It updates as soon as you set or turn off an alarm, and shows which app set it.
-  - Tap it to open that alarm. With no alarm set, tapping opens Google Clock's alarms.
-- **Photos** can show pictures from Google Photos, including albums that are only in the cloud:
-  1. In Nightstand settings, go to **Photos → Show photos from** and pick **Google Photos**.
-  2. Tap **Choose photos**. Google Photos opens.
-  3. Open an album, tick the photos you want, and tap **Done**. Tap **Add more photos** later to add more.
-  - Nightstand keeps its own small copy of each photo (up to 500), so they show offline and Nightstand needs no photo access.
-  - **Clear** removes Nightstand's copies only. Your Google Photos library isn't touched.
+- **Calendar** and **Up Next** show your Google Calendar events. Tap an event to open it.
+- **Alarm** shows your next Google Clock alarm. It skips calendar reminders and other clock apps' alarms, such as Xiaomi Clock's Bedtime.
+- **Weather** shows the current weather and the forecast from [Open-Meteo](https://open-meteo.com). It needs no account and no API key.
+- **Home** shows switches for your smart-home devices:
+  - **Google Home** lights, plugs and fans. These need the setup in [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md).
+  - **Tuya / Smart Life** devices, using your own free Tuya cloud keys. See [TUYA_SETUP.md](TUYA_SETUP.md).
+  - **Hey Google**, which starts your voice assistant already listening.
+- **Photos**, **Battery**, **World Clock**, and **Date & Moon**.
 
-**Night mode**
-- In a dark room, everything turns dim red, using the light sensor.
-- It can also follow a schedule, or stay on all the time.
+### Also included
 
-**Notifications**
-- New notifications slide in at the top. Tap one to unlock the phone and open it.
-- Message text stays hidden unless you turn on "Show notification text".
+- **Night mode**: in a dark room everything turns dim red. It uses the light sensor, or a schedule, or stays on all the time.
+- **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on.
+- **Made for OLED screens**: a pure black background, burn-in protection that moves everything a few pixels now and then, and a slow 30 Hz refresh while you're not touching the screen.
+- It always stays in landscape and keeps clear of the selfie camera, whichever way the phone is turned.
+- It closes when you unplug the phone or pick it up.
+- A quick-settings tile called **Nightstand**.
+- A plain black-and-white look for the app itself.
 
-**Also included**
-- A charging indicator.
-- Burn-in protection: everything shifts a few pixels now and then.
-- StandBy closes when you unplug the phone or pick it up.
-- A quick-settings tile called "Nightstand".
+## Install
 
-## Install on the phone
+Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page.
 
-1. Copy `Nightstand.apk` to the phone, for example with a USB cable, Google Drive or Quick Share.
-2. Tap the file to install it. If the phone asks, allow installing apps from that source ("Install unknown apps").
-3. Open **Nightstand** and go through the **Setup** list from top to bottom. Every row opens the right settings screen.
+**Requirements:** Android 10 or newer. It was made and tested on a Redmi Note 13 Pro+ 5G (HyperOS), and works on other phones too.
 
-If USB debugging is on, you can install from a computer instead:
+### Option 1: on the phone (easiest)
+
+1. On your phone, open the **[latest release](https://github.com/Chenul-Thenuwara/StandBy/releases/latest)**.
+2. Under **Assets**, tap **`Nightstand.apk`** to download it.
+3. Open the downloaded file, from the notification or from the **Downloads** folder in your Files app.
+4. If Android says that your browser or Files app isn't allowed to install apps, tap **Settings**, turn on **Allow from this source**, and go back.
+5. Tap **Install**. If Google Play Protect asks about an unknown app, tap **More details**, then **Install anyway**. Play Protect asks this for any app that doesn't come from the Play Store.
+6. Open **Nightstand** and go through the **Setup** list from top to bottom. Every row opens the right settings screen.
+
+### Option 2: from a computer, with adb
+
+1. Turn on **USB debugging** on the phone. To do that, tap **Settings → About phone → OS version** 7 times, then go to **Additional settings → Developer options**.
+2. Download `Nightstand.apk` from the [latest release](https://github.com/Chenul-Thenuwara/StandBy/releases/latest).
+3. Connect the phone with a USB cable and run:
 
 ```powershell
 adb install -r Nightstand.apk
 ```
 
+### Updating
+
+Download the new `Nightstand.apk` from Releases and install it over the old one. Your settings stay. Every release is signed with the same key, so Android accepts it as an update.
+
+> If Android says **"App not installed"** or **"package conflicts"**, you have a copy signed with a different key, for example one you built yourself. Uninstall that copy first, then install again.
+
 ## Setup on Xiaomi, Redmi and POCO (HyperOS / MIUI)
 
-Xiaomi blocks background pop-ups by default. All of these are needed for StandBy to open by itself:
+Xiaomi phones block background pop-ups by default. StandBy needs all of these to open by itself:
 
-1. **Now Playing access** (notification access) lets the app see what Apple Music is playing.
-   - If the switch is greyed out ("Restricted setting"), do this, then try again:
+1. **Now Playing access** (notification access) lets the app see what's playing.
+   - If the switch is greyed out ("Restricted setting"), do this and then try again:
      1. Go to **Settings → Apps → Manage apps → Nightstand**.
-     2. Tap **⋮** (top right).
+     2. Tap **⋮** at the top right.
      3. Tap **Allow restricted settings**.
 2. **Notifications**: set to **Allow**.
 3. **Display pop-up windows** (also called "Display over other apps"): set to **Allow**.
@@ -96,41 +160,110 @@ Xiaomi blocks background pop-ups by default. All of these are needed for StandBy
 7. Open **Recents**, long-press **Nightstand**, and tap the **lock icon** so the phone never closes it.
 8. Optional permissions for the widgets:
    - **Calendar**: for the Calendar and Up Next widgets.
-   - **Location**: for weather. You can pick a city instead.
-   - **Photos**: for the Photos view and the Photos widget. Not needed if you choose photos from Google Photos instead.
+   - **Location**: for the weather. You can pick a city instead.
 
 To check that it works:
+
 1. Tap **Test pop-up** in the app.
 2. Lock the phone within 5 seconds.
 3. StandBy should appear over the lock screen.
 
+On other phones the steps are similar but fewer. The Setup list in the app shows what's still missing.
+
 ## Everyday use
 
-- Charge the phone on its side while it's locked or the screen is off. StandBy opens after the "Wait before opening" delay (2 seconds by default).
-- To leave, press Back or swipe home, unplug the phone, or pick it up.
-- To open StandBy at any time, tap **Show now** in the app or use the quick-settings tile.
+- Charge the phone on its side while it's locked or the screen is off. StandBy opens after the **Wait before opening** delay, which is 2 seconds by default.
+- To leave StandBy, press Back or swipe home, unplug the phone, or pick it up.
+- To open StandBy at any time, tap **Show now** in the app, or use the quick-settings tile.
 
 ## Building from source
 
-- Requirements:
-  - Android Studio, using its bundled JDK
-  - Android SDK platform **37.2**, installed with `sdkmanager "platforms/android-37.2"`
-- The Google Home SDK is not on Google's public Maven repository. It sits in the `home-sdk` folder (a local Maven repository unpacked from Google's download). To update it, download a newer SDK from https://developers.home.google.com/apis/android/sdk, unpack it there, and change the version in `app/build.gradle.kts`.
-- Build:
-  ```powershell
-  $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-  .\gradlew.bat :app:assembleRelease
-  ```
-  The APK is written to `app\build\outputs\apk\release\app-release.apk`.
-- Signing:
-  - Release builds are signed with `keystore/nightstand-release.jks`. Its password is in `keystore.properties`.
-  - Both files are private and git-ignored. **Keep them safe:** Android only accepts updates signed with the same key.
+**You need:**
 
-## Notes
+- [Android Studio](https://developer.android.com/studio), using its bundled JDK.
+- Android SDK platform **37.2**. Install it with `sdkmanager "platforms/android-37.2"`.
 
-- Nightstand is an independent app. Its name, icon and look are original: the icons are drawn in code and the app uses the phone's own fonts. It is not affiliated with Apple.
-- To rename the app, change `app_name` in `app/src/main/res/values/strings.xml`.
-- Weather comes from [Open-Meteo](https://open-meteo.com) (free, no account). Only your approximate location is used, or the city you pick.
-- Lyrics come from [LRCLIB](https://lrclib.net). Only the song's name, artist, album and length are sent, and each song is looked up once (the answer is kept on the phone). Turn off **Lyrics** in Settings to stop these lookups.
-- Smart home switches talk to your devices through Google Play services (Google's Home APIs), only after you connect and only to the home you pick.
-- There are no ads and no analytics. Nothing leaves the phone except the weather and lyrics lookups, and the Google Home connection if you turn it on.
+**Build a debug APK** (no signing key needed):
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat :app:assembleDebug
+```
+
+The APK is written to `app\build\outputs\apk\debug\app-debug.apk`. Debug builds also have test hooks for the emulator (a fake song, a fake time of day for the Solar clock, and fake smart-home devices). See `app/src/debug`.
+
+**Build a release APK:**
+
+1. Make your own signing key, for example with Android Studio's **Build → Generate Signed App Bundle or APK**, and save it as `keystore/nightstand-release.jks`.
+2. Create `keystore.properties` in the project folder:
+   ```properties
+   storeFile=keystore/nightstand-release.jks
+   storePassword=…
+   keyAlias=…
+   keyPassword=…
+   ```
+3. Run:
+   ```powershell
+   .\gradlew.bat :app:assembleRelease
+   ```
+   The APK is written to `app\build\outputs\apk\release\app-release.apk`.
+
+`keystore/`, `*.jks` and `keystore.properties` are git-ignored. **Never commit them, and keep a backup.** Android only accepts updates signed with the same key.
+
+**About the Google Home SDK:** it isn't on Google's public Maven repository, so it sits in the `home-sdk` folder as a local Maven repository, unpacked from Google's download. To update it, download a newer SDK from <https://developers.home.google.com/apis/android/sdk>, unpack it there, and change the version in `app/build.gradle.kts`. Google Home switches in your own build need your own Google Cloud project. See [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md).
+
+**Project layout:**
+
+```
+app/src/main/java/app/nightstand/
+├── core/      settings, permissions, posture (on its side, charging, still)
+├── data/      weather, sun and moon, calendar, alarm, photos
+├── media/     now playing, lyrics, notifications
+├── home/      Google Home and Tuya smart-home switches
+├── standby/   the StandBy screen: clock faces, widgets, player, photos
+└── ui/        theme, shared components, settings screen
+```
+
+## Publishing a release
+
+Releases are how people get the app, so each one carries a signed `Nightstand.apk`.
+
+1. Raise `versionCode` (by 1) and `versionName` in `app/build.gradle.kts`.
+2. Build and check the signed APK:
+   ```powershell
+   .\gradlew.bat :app:assembleRelease
+   Copy-Item app\build\outputs\apk\release\app-release.apk Nightstand.apk
+   ```
+3. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
+   ```powershell
+   git tag v1.20
+   git push origin main --tags
+   gh release create v1.20 Nightstand.apk --title "Nightstand 1.20" --generate-notes
+   ```
+   Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
+
+`Nightstand.apk` is git-ignored: it's attached to the release, not stored in the code.
+
+## Privacy
+
+- There are no ads, no analytics and no account.
+- Nothing leaves the phone except:
+  - the **weather** lookup. It uses only your approximate location, or the city you pick.
+  - the **lyrics** lookup. It sends only the song's name, artist, album and length, and each song is looked up once.
+  - the **Google Home** and **Tuya** connections, if you turn them on.
+- Tuya keys are stored encrypted with the Android Keystore, left out of backups, and sent only to Tuya.
+- Photos: Nightstand only sees the photos you choose, and keeps its own small copy of each so they show offline.
+- Google backup saves only Nightstand's settings.
+
+## Credits and licence
+
+Nightstand is released under the **[MIT Licence](LICENSE)**.
+
+It is an independent project, inspired by the idea of a bedside StandBy mode. It isn't affiliated with Apple or Google. Its icons are drawn in code.
+
+Third-party parts keep their own licences:
+
+- **Clock fonts** from [Google Fonts](https://fonts.google.com), under the SIL Open Font License 1.1: DM Serif Display, Bebas Neue, Comfortaa, Poiret One, Righteous, Orbitron, Big Shoulders Stencil, Pacifico, Space Mono and VT323. Their licence texts are in [`app/src/main/assets/licenses/fonts`](app/src/main/assets/licenses/fonts). Classic, Thin and Heavy use the phone's own font.
+- **World clock globe**: NASA's Blue Marble and Black Marble images, and [Natural Earth](https://www.naturalearthdata.com) country borders. These are all in the public domain.
+- **Google Home APIs SDK** (`home-sdk/`) by Google, under Google's own terms. It isn't covered by the MIT licence.
+- **Data services**: weather by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), and lyrics by [LRCLIB](https://lrclib.net).
