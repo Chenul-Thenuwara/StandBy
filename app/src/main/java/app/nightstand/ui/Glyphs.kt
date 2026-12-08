@@ -13,11 +13,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 
 enum class GlyphType {
     PLAY, PAUSE, NEXT, PREVIOUS, BOLT, ALARM, NOTE, VOLUME_LOW, VOLUME_HIGH,
     CHEVRON_DOWN, LOCATION, CHECK, CALENDAR, PHOTO, MOON, CLOSE,
     LYRICS, HOME, MIC, BULB, PLUG, POWER, THERMOSTAT, FAN, LOCK, BLINDS, SPEAKER, TV,
+    PHONE, PHONE_DOWN,
 }
 
 /** Small icons drawn in code (24×24 grid), so the app ships no third-party artwork. */
@@ -96,6 +98,19 @@ fun DrawScope.drawGlyph(type: GlyphType, color: Color) {
         GlyphType.CHEVRON_DOWN -> {
             line(5.5f, 9f, 12f, 15.5f, 2.6f)
             line(12f, 15.5f, 18.5f, 9f, 2.6f)
+        }
+        GlyphType.PHONE, GlyphType.PHONE_DOWN -> {
+            // A handset: drawn level with its ear and mouth pieces up, then turned (tilted for a
+            // call, upside down for hanging up).
+            rotate(if (type == GlyphType.PHONE) 45f else 180f, pt(12f, 12f)) {
+                val arch = Path().apply {
+                    moveTo(ox + 4.6f * s, oy + 13.2f * s)
+                    quadraticTo(ox + 12f * s, oy + 18.6f * s, ox + 19.4f * s, oy + 13.2f * s)
+                }
+                drawPath(arch, color, style = Stroke(3.4f * s, cap = StrokeCap.Round))
+                drawRoundRect(color, pt(2.6f, 8.4f), Size(5.2f * s, 6f * s), CornerRadius(1.8f * s))
+                drawRoundRect(color, pt(16.2f, 8.4f), Size(5.2f * s, 6f * s), CornerRadius(1.8f * s))
+            }
         }
         GlyphType.CLOSE -> {
             line(6f, 6f, 18f, 18f, 2.4f)

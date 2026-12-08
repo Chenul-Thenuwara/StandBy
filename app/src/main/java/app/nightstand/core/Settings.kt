@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 const val APPLE_MUSIC_PACKAGE = "com.apple.android.music"
 const val ANY_PLAYER = "*"
+const val SPOTIFY_PACKAGE = "com.spotify.music"
 
 enum class NightMode(val label: String) { OFF("Off"), AUTO("Auto"), SCHEDULE("Schedule"), ALWAYS("Always") }
 

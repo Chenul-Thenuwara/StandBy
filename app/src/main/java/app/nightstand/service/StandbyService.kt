@@ -25,6 +25,7 @@ import app.nightstand.core.Posture
 import app.nightstand.core.PostureMonitor
 import app.nightstand.core.SettingsStore
 import app.nightstand.core.StandbyRuntime
+import app.nightstand.media.CallFeed
 import app.nightstand.standby.StandbyActivity
 import app.nightstand.ui.main.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
  *  - the phone is charging (cable or wireless),
  *  - it is standing on its side (landscape) and has stopped moving,
  *  - and it is locked or the screen is off (so it never interrupts a landscape video).
+ * It never opens over a call, and comes back once the call has ended.
  */
 class StandbyService : Service() {
 
@@ -151,6 +153,18 @@ class StandbyService : Service() {
                 lastPosture = st.posture
             }
         }
+        // A call just ended: StandBy steps aside for calls, so bring it back if the phone is still docked.
+        scope.launch {
+            var hadCall = false
+            CallFeed.call.collect { call ->
+                if (call != null) {
+                    hadCall = true
+                } else if (hadCall) {
+                    hadCall = false
+                    if (charging) arm(20_000)
+                }
+            }
+        }
         // Look for a new version on GitHub now and then (at most every 12 hours; see AppUpdates).
         scope.launch {
             while (true) {
@@ -248,6 +262,11 @@ class StandbyService : Service() {
         if (StandbyRuntime.alive && screenOn && now - screenOnAt < 1_500) return
         // Give the accelerometer a moment of fresh readings after the screen wakes.
         if (screenOn && now - screenOnAt < 700) return
+
+        // Never cover a call that's ringing or in progress (the call screen comes first), and give
+        // the call app a moment to finish after hanging up.
+        if (CallFeed.inCall(this)) return
+        if (now - CallFeed.endedAt < 2_000) return
 
         val p = PostureMonitor.state.value
         if (p.posture != Posture.LANDSCAPE) return

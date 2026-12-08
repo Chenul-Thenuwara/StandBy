@@ -382,7 +382,11 @@ private fun appLabel(ctx: Context, pkg: String): String = try {
     val pm = ctx.packageManager
     pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
 } catch (_: Exception) {
-    if (pkg == APPLE_MUSIC_PACKAGE) "Apple Music" else "your music app"
+    when (pkg) {
+        APPLE_MUSIC_PACKAGE -> "Apple Music"
+        app.nightstand.core.SPOTIFY_PACKAGE -> "Spotify"
+        else -> "your music app"
+    }
 }
 
 private val Red = Color(0xFFFF5A4E)
@@ -412,7 +416,13 @@ private fun MusicWidget(wc: WidgetContext) {
     val available by NowPlayingRepository.available.collectAsStateWithLifecycle()
     val np = state
     if (np == null) {
-        val pkg = wc.settings.preferredPlayer.takeIf { it != ANY_PLAYER } ?: APPLE_MUSIC_PACKAGE
+        // The chosen music app; with "Any app", whichever of Apple Music or Spotify is installed.
+        val pkg = remember(wc.settings.preferredPlayer) {
+            wc.settings.preferredPlayer.takeIf { it != ANY_PLAYER }
+                ?: listOf(APPLE_MUSIC_PACKAGE, app.nightstand.core.SPOTIFY_PACKAGE)
+                    .firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+                ?: APPLE_MUSIC_PACKAGE
+        }
         val name = remember(pkg) { appLabel(ctx, pkg) }
         CenterMessage(
             icon = { Glyph(GlyphType.NOTE, Modifier.size(54.dp), Color(0xFFFF5A6E)) },

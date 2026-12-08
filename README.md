@@ -81,15 +81,17 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 
 ### Now Playing
 
-- When Apple Music, or any other music app, starts playing, a full-screen player opens. It has:
+- When Apple Music, Spotify, or any other music app starts playing, a full-screen player opens. It has:
   - big album art
   - a progress bar you can drag
   - previous, play/pause and next buttons
+  - the music app's own extra buttons, such as Spotify's **Liked Songs** heart
   - a volume bar. When you cast to a speaker, such as a Nest speaker, it sets the speaker's volume.
+- In **Settings → Now Playing → Music app**, choose **Apple Music first**, **Spotify first**, or **Any app**. This decides which app's music shows when more than one app is playing.
 - **Lyrics**, timed to the song:
   - The line being sung lights up. Tap a line to jump to it.
   - Tap the speech-bubble button to switch between the lyrics and the big controls.
-  - The lyrics come from [LRCLIB](https://lrclib.net), a free lyrics database, because Apple Music doesn't share its own lyrics with other apps.
+  - The lyrics come from [LRCLIB](https://lrclib.net), a free lyrics database, because Apple Music and Spotify don't share their own lyrics with other apps. Spotify's ads and podcast episodes are skipped.
 - When the player is closed, a quiet line in the bottom-left corner shows the song and artist. Tap it to open the player again.
 
 ### Widgets
@@ -107,6 +109,11 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 
 - **Night mode**: in a dark room everything turns dim red. It uses the light sensor, or a schedule, or stays on all the time.
 - **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on.
+- **Calls**:
+  - When a call comes in, StandBy shows the caller in big letters, with **Answer** and **Decline** buttons. This works for phone calls and for apps like WhatsApp, Telegram and Meet.
+  - During a call, a bar at the top shows who you're talking to and for how long, with a **Hang up** button. Tap the bar to open the call app.
+  - StandBy never opens on top of a call. When the call ends and the phone is still docked, StandBy comes back.
+  - No phone permission is needed: Nightstand reads the call app's own notification, so it uses the same notification access as Now Playing.
 - **Made for OLED screens**: a pure black background, burn-in protection that moves everything a few pixels now and then, and a slow 30 Hz refresh while you're not touching the screen.
 - It always stays in landscape and keeps clear of the selfie camera, whichever way the phone is turned.
 - It closes when you unplug the phone or pick it up.
@@ -257,9 +264,9 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
    ```
 4. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
    ```powershell
-   git tag v1.22
+   git tag v1.23
    git push origin main --tags
-   gh release create v1.22 Nightstand.apk --title "Nightstand 1.22" --generate-notes
+   gh release create v1.23 Nightstand.apk --title "Nightstand 1.23" --generate-notes
    ```
    Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
 

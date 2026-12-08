@@ -288,6 +288,27 @@ class StandbyController(
 
     // --- Opening things (needs unlock) ----------------------------------------------------------
 
+    /**
+     * Presses a call app's Answer, Decline or Hang up button. Calls are answered from the lock
+     * screen as usual, so this doesn't ask to unlock first. False if the call app refused it.
+     */
+    fun sendCallAction(pi: PendingIntent?): Boolean {
+        if (pi == null) return false
+        return try {
+            val options = ActivityOptions.makeBasic()
+            if (Build.VERSION.SDK_INT >= 36) {
+                options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+            } else if (Build.VERSION.SDK_INT >= 34) {
+                @Suppress("DEPRECATION")
+                options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            }
+            pi.send(activity, 0, null, null, null, null, options.toBundle())
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     fun openPendingIntent(pi: PendingIntent?, fallbackPackage: String?) {
         activity.runUnlocked {
             val sent = pi?.let {
