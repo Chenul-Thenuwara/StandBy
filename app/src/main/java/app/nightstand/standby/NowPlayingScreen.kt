@@ -200,14 +200,36 @@ fun NowPlayingScreen(controller: StandbyController, h24: Boolean, night: Boolean
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    AppActionButton(np.actions.getOrNull(0), 34.dp)
                     TransportButton(GlyphType.PREVIOUS, 42.dp) { NowPlayingRepository.previous() }
                     TransportButton(if (np.isPlaying) GlyphType.PAUSE else GlyphType.PLAY, 60.dp) { NowPlayingRepository.playPause() }
                     TransportButton(GlyphType.NEXT, 42.dp) { NowPlayingRepository.next() }
+                    AppActionButton(np.actions.getOrNull(1), 34.dp)
                 }
                 VolumeBar()
             }
         }
     }
+}
+
+/**
+ * One of the music app's own buttons (Spotify's Liked Songs heart, shuffle...), drawn with the
+ * app's icon in white. Nothing when the app has no such button there.
+ */
+@Composable
+private fun AppActionButton(action: app.nightstand.media.MediaAction?, size: Dp) {
+    val icon = action?.icon ?: return
+    val img = remember(icon) { icon.asImageBitmap() }
+    Image(
+        img,
+        contentDescription = action.name,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White.copy(alpha = 0.9f)),
+        modifier = Modifier
+            .size(size + 16.dp)
+            .clip(CircleShape)
+            .noRippleClickable { NowPlayingRepository.sendAction(action.id) }
+            .padding(8.dp),
+    )
 }
 
 /** Small round button used in the Now Playing header. */
@@ -284,9 +306,11 @@ private fun LyricsLayout(np: NowPlaying, lyrics: LyricsState.Ready, header: @Com
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                AppActionButton(np.actions.getOrNull(0), 24.dp)
                 TransportButton(GlyphType.PREVIOUS, 28.dp) { NowPlayingRepository.previous() }
                 TransportButton(if (np.isPlaying) GlyphType.PAUSE else GlyphType.PLAY, 38.dp) { NowPlayingRepository.playPause() }
                 TransportButton(GlyphType.NEXT, 28.dp) { NowPlayingRepository.next() }
+                AppActionButton(np.actions.getOrNull(1), 24.dp)
             }
         }
         Spacer(Modifier.width(36.dp))

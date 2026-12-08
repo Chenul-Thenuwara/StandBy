@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.drawable.toBitmap
 import androidx.palette.graphics.Palette
 import app.nightstand.core.SettingsStore
 import app.nightstand.service.MediaListenerService
@@ -34,6 +35,12 @@ import kotlin.math.roundToInt
 
 data class ArtColors(val dominant: Color, val vibrant: Color, val dark: Color)
 
+/**
+ * One of the music app's own buttons, besides play, pause and skip: Spotify's "Add to Liked
+ * Songs" heart, shuffle, repeat, "30 seconds back" in podcast apps...
+ */
+data class MediaAction(val id: String, val name: String, val icon: Bitmap?)
+
 data class NowPlaying(
     val packageName: String,
     val appLabel: String,
@@ -50,6 +57,8 @@ data class NowPlaying(
     val canSeek: Boolean,
     /** When playback last stopped (elapsedRealtime); 0 if it was already stopped when first seen. */
     val stoppedAt: Long = 0L,
+    /** The music app's extra buttons (at most two), in its own order. */
+    val actions: List<MediaAction> = emptyList(),
 ) {
     /** Playing now, or paused only a short while ago (a long-paused session shouldn't hang around). */
     fun isRecent(now: Long = SystemClock.elapsedRealtime()): Boolean =
@@ -277,7 +286,32 @@ object NowPlayingRepository {
             isPlaying = playing,
             canSeek = duration > 0 && (actions == 0L || actions and PlaybackState.ACTION_SEEK_TO != 0L),
             stoppedAt = stoppedAt,
+            actions = customActions(ctx, c.packageName, ps),
         )
+    }
+
+    // --- The app's own buttons ----------------------------------------------------------------
+    // Spotify (and others) put buttons like "Add to Liked Songs" in the media session, with icons
+    // from their own app. Android's media controls draw them the same way.
+
+    private val actionIcons = HashMap<String, Bitmap?>()
+
+    private fun customActions(ctx: Context, pkg: String, ps: PlaybackState?): List<MediaAction> {
+        val list = ps?.customActions.orEmpty()
+        if (list.isEmpty()) return emptyList()
+        return list.take(2).map { a ->
+            val icon = if (a.icon == 0) null else actionIcons.getOrPut("$pkg/${a.icon}") {
+                runCatching {
+                    val res = ctx.packageManager.getResourcesForApplication(pkg)
+                    res.getDrawable(a.icon, null)?.toBitmap(96, 96)
+                }.getOrNull()
+            }
+            MediaAction(a.action, a.name?.toString().orEmpty(), icon)
+        }
+    }
+
+    fun sendAction(id: String) {
+        controller?.transportControls?.sendCustomAction(id, null)
     }
 
     // --- Volume -----------------------------------------------------------------------------
@@ -343,7 +377,11 @@ object NowPlayingRepository {
             val pm = ctx.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
         } catch (_: Exception) {
-            if (pkg == "com.apple.android.music") "Apple Music" else pkg
+            when (pkg) {
+                "com.apple.android.music" -> "Apple Music"
+                "com.spotify.music" -> "Spotify"
+                else -> pkg
+            }
         }
     }
 

@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nightstand.core.ANY_PLAYER
 import app.nightstand.core.APPLE_MUSIC_PACKAGE
+import app.nightstand.core.SPOTIFY_PACKAGE
 import app.nightstand.core.ClockFace
 import app.nightstand.core.ClockLook
 import app.nightstand.core.NightMode
@@ -542,7 +543,7 @@ private fun HeroCard(settings: StandbySettings, status: SetupStatus) {
 private fun SetupCard(status: SetupStatus, request: (Array<String>) -> Unit) {
     val ctx = LocalContext.current
     SettingsCard {
-        SetupRow("Now Playing access", "Lets Nightstand see what Apple Music is playing and show notifications.", status.notificationAccess) {
+        SetupRow("Now Playing access", "Lets Nightstand see what Apple Music or Spotify is playing, and show notifications and calls.", status.notificationAccess) {
             Perms.openNotificationAccess(ctx)
         }
         if (!status.notificationAccess) {
@@ -663,25 +664,32 @@ private fun DisplayCard(s: StandbySettings) {
 @Composable
 private fun MusicCard(s: StandbySettings) {
     val ctx = LocalContext.current
-    val installed = remember { ctx.packageManager.getLaunchIntentForPackage(APPLE_MUSIC_PACKAGE) != null }
+    val appleMusic = remember { ctx.packageManager.getLaunchIntentForPackage(APPLE_MUSIC_PACKAGE) != null }
+    val spotify = remember { ctx.packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE) != null }
+    val players = listOf(APPLE_MUSIC_PACKAGE, SPOTIFY_PACKAGE, ANY_PLAYER)
     SettingsCard {
         SwitchRow("Open Now Playing automatically", "Shows the full-screen player when music starts.", s.autoNowPlaying) { v ->
             SettingsStore.update { it.copy(autoNowPlaying = v) }
         }
         ChoiceRow(
             "Music app",
-            listOf("Apple Music first", "Any app"),
-            if (s.preferredPlayer == APPLE_MUSIC_PACKAGE) 0 else 1,
-        ) { i -> SettingsStore.update { it.copy(preferredPlayer = if (i == 0) APPLE_MUSIC_PACKAGE else ANY_PLAYER) } }
+            listOf("Apple Music first", "Spotify first", "Any app"),
+            players.indexOf(s.preferredPlayer).takeIf { it >= 0 } ?: 2,
+        ) { i -> SettingsStore.update { it.copy(preferredPlayer = players[i]) } }
         SwitchRow(
             "Lyrics",
             "Shows the words, timed to the song. Tap the lyrics button on Now Playing to switch views.",
             s.lyrics,
         ) { v -> SettingsStore.update { it.copy(lyrics = v) } }
         if (s.lyrics) {
-            Hint("Apple Music doesn't share its own lyrics with other apps, so they come from LRCLIB, a free lyrics database. Only the song's name, artist and length are sent.")
+            Hint("Music apps like Apple Music and Spotify don't share their own lyrics with other apps, so they come from LRCLIB, a free lyrics database. Only the song's name, artist and length are sent. Ads and podcasts are skipped.")
         }
-        if (!installed) Hint("Apple Music isn't installed on this phone, so whatever is playing will be shown.")
+        val missing = when (s.preferredPlayer) {
+            APPLE_MUSIC_PACKAGE -> "Apple Music".takeUnless { appleMusic }
+            SPOTIFY_PACKAGE -> "Spotify".takeUnless { spotify }
+            else -> null
+        }
+        if (missing != null) Hint("$missing isn't installed on this phone, so whatever is playing will be shown.")
     }
 }
 
