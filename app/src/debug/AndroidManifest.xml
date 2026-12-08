@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a test hook that fakes a playing song, for checking Now Playing on an emulator. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="app.nightstand.debug.FakeMusicReceiver"
+            android:exported="true" />
+        <receiver
+            android:name="app.nightstand.debug.FakeHomeReceiver"
+            android:exported="true" />
+    </application>
+</manifest>
