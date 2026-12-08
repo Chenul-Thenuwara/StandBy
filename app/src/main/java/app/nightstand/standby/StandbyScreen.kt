@@ -2,6 +2,7 @@ package app.nightstand.standby
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -29,6 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -44,6 +47,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,6 +101,14 @@ fun StandbyRoot(controller: StandbyController) {
             // Laid out a little bigger than the screen, so the burn-in shift never uncovers a black edge.
             // Each view keeps its own content inside the screen (BurnInBleed padding).
             Box(Modifier.fillMaxSize().bleed(BurnInBleed).offset { shift }) {
+                // What's playing, as a quiet line of text in the bottom-left corner while another view shows.
+                val musicOnScreen = pages[pager.currentPage] == StandbyPage.WIDGETS && musicWidgetShowing
+                val musicRecent by rememberMusicRecent(playing)
+                val lastPlaying = rememberLastNonNull(playing)
+                val songLine = playing?.title?.isNotBlank() == true && !nowPlayingOpen && !musicOnScreen && musicRecent
+                // Views with text along the bottom (the Solar clock) move it up while the line shows.
+                val songLineLift = animateDpAsState(if (songLine) SongLineHeight else 0.dp, tween(400), label = "songLine")
+                CompositionLocalProvider(LocalSongLineLift provides songLineLift) {
                 HorizontalPager(
                     state = pager,
                     modifier = Modifier.fillMaxSize(),
@@ -110,6 +122,19 @@ fun StandbyRoot(controller: StandbyController) {
                         StandbyPage.PHOTOS -> PhotosPage(settings, h24, controller)
                         StandbyPage.CLOCK -> ClockPage(settings, h24, night)
                     }
+                }
+                }
+
+                // Inside the shifted box, so it moves with the burn-in shift like everything else.
+                AnimatedVisibility(
+                    visible = songLine,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = BurnInBleed + 30.dp, bottom = BurnInBleed + 2.dp),
+                    enter = fadeIn(tween(400)),
+                    exit = fadeOut(tween(400)),
+                ) {
+                    lastPlaying?.let { NowPlayingLine(it) { controller.nowPlayingOpen.value = true } }
                 }
 
                 // Full-screen Now Playing (opens by itself when music starts).
@@ -128,19 +153,6 @@ fun StandbyRoot(controller: StandbyController) {
                 scrolling = pager.isScrollInProgress,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
             )
-
-            // Small "live activity" bubble for the music while another view is showing.
-            val pill = rememberLastNonNull(playing)
-            val musicOnScreen = pages[pager.currentPage] == StandbyPage.WIDGETS && musicWidgetShowing
-            val musicRecent by rememberMusicRecent(playing)
-            AnimatedVisibility(
-                visible = playing != null && playing?.title?.isNotBlank() == true && !nowPlayingOpen && !musicOnScreen && musicRecent,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-                enter = fadeIn() + slideInVertically { -it },
-                exit = fadeOut() + slideOutVertically { -it },
-            ) {
-                pill?.let { LiveActivityPill(it) { controller.nowPlayingOpen.value = true } }
-            }
 
             ChargingBadge(battery, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 14.dp))
 
@@ -254,37 +266,42 @@ private fun HorizontalDots(count: Int, current: Int, scrolling: Boolean, modifie
     }
 }
 
+/** Room the song line takes at the bottom of the screen. */
+private val SongLineHeight = 28.dp
+
+/** How far views should move text up from the bottom edge to clear the song line (animated). */
+internal val LocalSongLineLift = compositionLocalOf<State<Dp>> { mutableStateOf(0.dp) }
+
+/** Song and artist with small moving bars, no bubble. Tap to open Now Playing. */
 @Composable
-private fun LiveActivityPill(np: NowPlaying, onClick: () -> Unit) {
-    // Shows the song name for a few seconds, then shrinks to a small bubble so it covers less of the view.
-    var expanded by remember { mutableStateOf(true) }
-    LaunchedEffect(np.title) {
-        expanded = true
-        delay(6_000)
-        expanded = false
-    }
+private fun NowPlayingLine(np: NowPlaying, onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xFF17171B))
             .noRippleClickable(onClick)
-            .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(np.art, Modifier.size(32.dp), corner = 8.dp)
-        AnimatedVisibility(expanded) {
+        Equalizer(np.isPlaying, np.colors?.vibrant ?: Color(0xFFFF5A6E), Modifier.size(width = 14.dp, height = 11.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            np.title,
+            color = Color.White.copy(alpha = 0.8f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 260.dp),
+        )
+        if (np.artist.isNotBlank()) {
             Text(
-                np.title,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                "  ·  " + np.artist,
+                color = Color.White.copy(alpha = 0.45f),
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 10.dp, end = 2.dp).widthIn(max = 240.dp),
+                modifier = Modifier.widthIn(max = 200.dp),
             )
         }
-        Spacer(Modifier.width(10.dp))
-        Equalizer(np.isPlaying, np.colors?.vibrant ?: Color(0xFFFF5A6E), Modifier.size(width = 20.dp, height = 16.dp))
     }
 }
 
@@ -373,7 +390,9 @@ private fun NotificationBanner(n: IncomingNotification, preview: Boolean, onOpen
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(n.appLabel, color = Dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (preview) {
+            if (preview && n.title.isBlank() && n.text.isBlank()) {
+                Text("New notification", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            } else if (preview) {
                 if (n.title.isNotBlank()) {
                     Text(
                         n.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,

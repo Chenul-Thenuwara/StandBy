@@ -59,7 +59,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,6 +83,8 @@ import app.nightstand.media.LyricLine
 import app.nightstand.media.LyricsRepository
 import app.nightstand.media.LyricsState
 import app.nightstand.ui.BurnInBleed
+import app.nightstand.ui.clearOfCamera
+import app.nightstand.ui.rememberSideCutout
 import app.nightstand.ui.Dim
 import app.nightstand.ui.Glyph
 import app.nightstand.ui.GlyphType
@@ -99,7 +103,6 @@ import kotlin.math.sin
 fun NowPlayingScreen(controller: StandbyController, h24: Boolean, night: Boolean) {
     val state by NowPlayingRepository.state.collectAsStateWithLifecycle()
     val np = rememberLastNonNull(state) ?: return
-    val accent = np.colors?.vibrant ?: Color(0xFFFF5A6E)
     val art = remember(np.art) { np.art?.asImageBitmap() }
     val close = { controller.nowPlayingOpen.value = false }
     val now by rememberNow(1_000)
@@ -143,8 +146,6 @@ fun NowPlayingScreen(controller: StandbyController, h24: Boolean, night: Boolean
 
         val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Equalizer(np.isPlaying, accent, Modifier.size(width = 20.dp, height = 16.dp))
-                Spacer(Modifier.width(10.dp))
                 Text(
                     np.appLabel, color = Dim, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
@@ -163,7 +164,7 @@ fun NowPlayingScreen(controller: StandbyController, h24: Boolean, night: Boolean
         if (showLyrics && ready != null) {
             LyricsLayout(np, ready, header, onArt = { controller.openMusicApp() })
         } else Row(
-            Modifier.fillMaxSize().padding(BurnInBleed).padding(horizontal = 36.dp, vertical = 26.dp),
+            Modifier.fillMaxSize().padding(BurnInBleed).padding(horizontal = clearOfCamera(36.dp, rememberSideCutout()), vertical = 26.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AlbumArt(
@@ -251,7 +252,11 @@ private fun LyricsButton(state: LyricsState, showing: Boolean) {
  */
 @Composable
 private fun LyricsLayout(np: NowPlaying, lyrics: LyricsState.Ready, header: @Composable () -> Unit, onArt: () -> Unit) {
-    Row(Modifier.fillMaxSize().padding(BurnInBleed).padding(start = 36.dp, end = 30.dp, top = 22.dp, bottom = 18.dp)) {
+    val cutout = rememberSideCutout()
+    Row(
+        Modifier.fillMaxSize().padding(BurnInBleed)
+            .padding(start = clearOfCamera(36.dp, cutout), end = clearOfCamera(30.dp, cutout), top = 22.dp, bottom = 18.dp),
+    ) {
         Column(
             Modifier.weight(0.34f).fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -319,8 +324,24 @@ private fun LyricsText(np: NowPlaying, lyrics: LyricsState.Ready, modifier: Modi
             autoScrolling[0] = false
         }
     }
+    val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val topPad = maxHeight * 0.28f
+        // Size the words to the space: grow the text until the longer lines reach the right edge.
+        val baseSp = if (lyrics.synced) 30f else 24f
+        val widthPx = constraints.maxWidth
+        val fontSp = remember(lyrics, widthPx) {
+            val style = TextStyle(fontSize = baseSp.sp, fontWeight = if (lyrics.synced) FontWeight.Bold else FontWeight.SemiBold)
+            val widths = lyrics.lines.mapNotNull { l ->
+                l.text.takeIf { it.isNotBlank() }?.let { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+            }.sorted()
+            if (widths.isEmpty() || widthPx <= 0) baseSp
+            else {
+                // The longest few lines may wrap; the rest fill the width.
+                val typical = widths[((widths.size - 1) * 0.92f).toInt()].coerceAtLeast(1)
+                (baseSp * widthPx * 0.96f / typical).coerceIn(baseSp, baseSp * 1.45f)
+            }
+        }
         LazyColumn(
             state = list,
             modifier = Modifier
@@ -353,6 +374,7 @@ private fun LyricsText(np: NowPlaying, lyrics: LyricsState.Ready, modifier: Modi
                         else -> 0
                     },
                     synced = lyrics.synced,
+                    fontSp = fontSp,
                     onClick = {
                         if (lyrics.synced && np.canSeek) {
                             NowPlayingRepository.seekTo(line.timeMs)
@@ -371,7 +393,7 @@ private fun LyricsText(np: NowPlaying, lyrics: LyricsState.Ready, modifier: Modi
 
 /** One lyric line. [state]: 1 = being sung, -1 = already sung, 0 = still to come. */
 @Composable
-private fun LyricRow(line: LyricLine, state: Int, synced: Boolean, onClick: () -> Unit) {
+private fun LyricRow(line: LyricLine, state: Int, synced: Boolean, fontSp: Float, onClick: () -> Unit) {
     val alpha by animateFloatAsState(
         when {
             !synced -> 0.88f
@@ -386,8 +408,8 @@ private fun LyricRow(line: LyricLine, state: Int, synced: Boolean, onClick: () -
     Text(
         text,
         color = Color.White,
-        fontSize = if (synced) 30.sp else 24.sp,
-        lineHeight = if (synced) 36.sp else 31.sp,
+        fontSize = fontSp.sp,
+        lineHeight = (fontSp * if (synced) 1.2f else 1.3f).sp,
         fontWeight = if (synced) FontWeight.Bold else FontWeight.SemiBold,
         modifier = Modifier
             .fillMaxWidth()

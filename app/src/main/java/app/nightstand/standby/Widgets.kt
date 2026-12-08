@@ -45,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -70,7 +72,6 @@ import app.nightstand.core.ANY_PLAYER
 import app.nightstand.core.APPLE_MUSIC_PACKAGE
 import app.nightstand.core.ClockFace
 import app.nightstand.core.Perms
-import app.nightstand.core.PhotoSource
 import app.nightstand.core.SettingsStore
 import app.nightstand.core.StandbyRuntime
 import app.nightstand.core.StandbySettings
@@ -84,7 +85,7 @@ import app.nightstand.ui.Sky
 import app.nightstand.data.Sun
 import app.nightstand.data.WeatherRepository
 import app.nightstand.media.NowPlayingRepository
-import app.nightstand.ui.CardColor
+import app.nightstand.ui.clearOfCamera
 import app.nightstand.ui.CardColorHigh
 import app.nightstand.ui.Dim
 import app.nightstand.ui.Faint
@@ -104,6 +105,7 @@ import app.nightstand.ui.rememberNow
 import app.nightstand.ui.skyFor
 import app.nightstand.ui.weatherLabel
 import app.nightstand.data.GoogleApps
+import app.nightstand.data.NextAlarm
 import app.nightstand.home.DeviceKind
 import app.nightstand.home.HomeState
 import app.nightstand.home.HomeTile
@@ -217,9 +219,11 @@ fun WidgetsPage(
     }
     val wc = WidgetContext(settings, h24, night, controller, agenda)
 
+    // Keep the stacks clear of the selfie camera, which sits at the middle of one side edge.
+    val side = clearOfCamera(18.dp, app.nightstand.ui.rememberSideCutout())
     Box(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+            Modifier.fillMaxSize().padding(horizontal = side, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SmartStack(
@@ -252,7 +256,8 @@ private fun SmartStack(
     onShowing: (WidgetKind?) -> Unit,
     modifier: Modifier,
 ) {
-    Box(modifier.clip(RoundedCornerShape(32.dp)).background(CardColor)) {
+    // Pure black, with no grey card behind the widget: those pixels stay off on the OLED screen.
+    Box(modifier.clip(RoundedCornerShape(32.dp)).background(Color.Black)) {
         if (widgets.isEmpty()) {
             LaunchedEffect(Unit) { onShowing(null) }
             CenterMessage(
@@ -337,24 +342,15 @@ internal fun CenterMessage(
     }
 }
 
+/** The photos you picked for StandBy, reloaded when you add or clear some. */
 @Composable
-internal fun rememberPhotoUris(settings: StandbySettings): State<List<Uri>?> {
+internal fun rememberPhotoUris(): State<List<Uri>?> {
     val ctx = LocalContext.current
-    val source = settings.photoSource
-    val albums = settings.photoAlbums
-    // Reload when photos are added to or cleared from the Google Photos selection.
     val picked by PickedPhotos.count.collectAsStateWithLifecycle()
-    return produceState<List<Uri>?>(null, source, albums, if (source == PhotoSource.PICKED) picked else 0) {
-        value = when (source) {
-            PhotoSource.PICKED -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PickedPhotos.uris(ctx) }
-            PhotoSource.PHONE -> PhotoRepository.photos(ctx, albums)
-        }
+    return produceState<List<Uri>?>(null, picked) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PickedPhotos.uris(ctx).shuffled() }
     }
 }
-
-/** Whether the photos can be shown: picked photos need no permission. */
-internal fun photosAllowed(ctx: Context, settings: StandbySettings): Boolean =
-    settings.photoSource == PhotoSource.PICKED || Perms.photos(ctx)
 
 @Composable
 internal fun rememberPhoto(uri: Uri?, maxDim: Int): State<ImageBitmap?> {
@@ -428,45 +424,98 @@ private fun MusicWidget(wc: WidgetContext) {
         )
         return
     }
-    val colors = np.colors
-    val accent = colors?.vibrant ?: Color(0xFFFF5A6E)
+    // The cover fills the whole card; a soft dark fade at the bottom carries the song and controls.
+    val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), 12f)
+    val base = np.colors?.dark ?: CardColorHigh
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(colors?.dark ?: CardColorHigh, CardColor)))
+            .background(base)
             .noRippleClickable { wc.controller.nowPlayingOpen.value = true },
     ) {
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                AlbumArt(np.art, Modifier.size(128.dp), corner = 18.dp)
-                Spacer(Modifier.weight(1f))
-                Equalizer(np.isPlaying, accent, Modifier.size(width = 26.dp, height = 22.dp))
-            }
-            Spacer(Modifier.weight(1f))
+        AlbumArt(
+            np.art,
+            Modifier
+                .fillMaxSize()
+                // Dimmed at night, so the bright cover doesn't light up the room.
+                .dimmedTo(if (wc.night) 0.3f else 1f),
+            corner = 0.dp,
+        )
+        // Fade to black behind the text and buttons, tinted with the cover's own colour.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.28f),
+                        0.22f to Color.Transparent,
+                        0.42f to Color.Transparent,
+                        0.72f to base.copy(alpha = 0.55f).compositeOver(Color.Black.copy(alpha = 0.35f)),
+                        1f to Color.Black.copy(alpha = 0.92f),
+                    ),
+                ),
+        )
+        Equalizer(
+            np.isPlaying, Color.White.copy(alpha = 0.92f),
+            Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 22.dp).size(width = 22.dp, height = 18.dp),
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 14.dp),
+        ) {
             Text(
                 np.title.ifBlank { "Not playing" },
-                color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.ui.text.TextStyle(shadow = shadow),
             )
             if (np.artist.isNotBlank()) {
                 Text(
-                    np.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 19.sp,
+                    np.artist, color = Color.White.copy(alpha = 0.78f), fontSize = 15.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = androidx.compose.ui.text.TextStyle(shadow = shadow),
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
+            SongProgress(np)
+            Spacer(Modifier.height(4.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TransportButton(GlyphType.PREVIOUS, 30.dp) { NowPlayingRepository.previous() }
-                TransportButton(if (np.isPlaying) GlyphType.PAUSE else GlyphType.PLAY, 40.dp) { NowPlayingRepository.playPause() }
-                TransportButton(GlyphType.NEXT, 30.dp) { NowPlayingRepository.next() }
+                TransportButton(GlyphType.PREVIOUS, 26.dp) { NowPlayingRepository.previous() }
+                // Play / pause in a frosted circle.
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TransportButton(if (np.isPlaying) GlyphType.PAUSE else GlyphType.PLAY, 30.dp) { NowPlayingRepository.playPause() }
+                }
+                TransportButton(GlyphType.NEXT, 26.dp) { NowPlayingRepository.next() }
             }
         }
     }
 }
+
+/** A thin line showing how far into the song it is. */
+@Composable
+private fun SongProgress(np: app.nightstand.media.NowPlaying) {
+    val duration = np.durationMs
+    if (duration <= 0) return
+    val tick by produceState(android.os.SystemClock.elapsedRealtime(), np.isPlaying) {
+        while (true) {
+            value = android.os.SystemClock.elapsedRealtime()
+            delay(if (np.isPlaying) 1_000L else 5_000L)
+        }
+    }
+    val fraction = (np.positionAt(tick).toFloat() / duration).coerceIn(0f, 1f)
+    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(Color.White.copy(alpha = 0.9f)))
+    }
+}
+
+private fun Modifier.dimmedTo(a: Float): Modifier =
+    if (a >= 1f) this else this.then(Modifier.graphicsLayer { alpha = a })
 
 // ------------------------------------------------------------------------------------------------
 // Calendar (month) and Up Next
@@ -735,17 +784,7 @@ private fun HourCell(label: String, code: Int, isDay: Boolean, temp: Double) {
 @Composable
 private fun PhotoWidget(wc: WidgetContext) {
     val ctx = LocalContext.current
-    val permitted = remember(wc.settings.photoSource) { photosAllowed(ctx, wc.settings) }
-    if (!permitted) {
-        CenterMessage(
-            icon = { Glyph(GlyphType.PHOTO, Modifier.size(52.dp), Color(0xFFFFD84D)) },
-            title = "Photos",
-            body = "Allow photo access, or choose photos from Google Photos, in Nightstand settings.",
-            onClick = { wc.controller.openSettings() },
-        )
-        return
-    }
-    val uris by rememberPhotoUris(wc.settings)
+    val uris by rememberPhotoUris()
     val list = uris
     var index by remember { mutableIntStateOf(0) }
     LaunchedEffect(index, list, wc.settings.photoIntervalSec) {
@@ -759,8 +798,7 @@ private fun PhotoWidget(wc: WidgetContext) {
         CenterMessage(
             icon = { Glyph(GlyphType.PHOTO, Modifier.size(52.dp), Faint) },
             title = "No photos",
-            body = if (wc.settings.photoSource == PhotoSource.PICKED) "Choose photos from Google Photos in Nightstand settings."
-            else "Pick albums in Nightstand settings.",
+            body = "Choose the photos to show in Nightstand settings.",
             onClick = { wc.controller.openSettings() },
         )
         return
@@ -818,7 +856,7 @@ private fun HomeSwitches(wc: WidgetContext, tiles: List<HomeTile>) {
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { t ->
                         val m = Modifier.weight(1f).fillMaxHeight()
-                        if (t != null) DeviceSwitch(t, m) else AllDevicesTile(wc, m)
+                        if (t != null) DeviceSwitch(wc, t, m) else AllDevicesTile(wc, m)
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -839,7 +877,7 @@ private fun deviceLook(kind: DeviceKind): Pair<GlyphType, Color> = when (kind) {
 }
 
 @Composable
-private fun DeviceSwitch(t: HomeTile, modifier: Modifier) {
+private fun DeviceSwitch(wc: WidgetContext, t: HomeTile, modifier: Modifier) {
     val (glyph, tint) = deviceLook(t.kind)
     val on = t.on == true && t.online
     val bg by androidx.compose.animation.animateColorAsState(if (on) Color(0xFFF2F2F5) else Color(0xFF26262C), tween(250), label = "tileBg")
@@ -847,7 +885,7 @@ private fun DeviceSwitch(t: HomeTile, modifier: Modifier) {
         modifier
             .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .noRippleClickable { if (t.online) SmartHome.toggle(t) }
+            .noRippleClickable { if (t.online) wc.controller.toggleHome(t, wc.settings.homeSwitchesLocked) }
             .padding(12.dp),
     ) {
         Box(
@@ -1038,19 +1076,18 @@ private fun BatteryWidget() {
 @Composable
 private fun AlarmWidget(wc: WidgetContext) {
     val ctx = LocalContext.current
-    val alarm by rememberNextAlarm()
+    val wake by rememberWakeAlarm()
+    val alarm = wake?.time
     val now by rememberNow(60_000)
     // Which app set the alarm (Google Clock, Xiaomi's Clock...), so you know where to change it.
-    val setBy = remember(alarm) {
-        GoogleApps.appName(ctx, ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.showIntent?.creatorPackage)
-    }
+    val setBy = remember(wake) { GoogleApps.appName(ctx, wake?.pkg) }
     val hasGoogleClock = remember { GoogleApps.installed(ctx, GoogleApps.CLOCK) }
     Column(
         Modifier
             .fillMaxSize()
             .noRippleClickable {
                 // The alarm's own app opens on that alarm; with no alarm, Google Clock's alarm list.
-                val pi = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.showIntent
+                val pi = NextAlarm.current(ctx)?.showIntent
                 if (pi != null) wc.controller.openPendingIntent(pi, pi.creatorPackage)
                 else wc.controller.openFirst(GoogleApps.alarms(ctx))
             }
@@ -1244,7 +1281,7 @@ private fun StackEditorOverlay(side: StackSide, settings: StandbySettings, contr
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Done", color = Orange, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    "Done", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.noRippleClickable(onDone).padding(8.dp),
                 )
             }
@@ -1258,7 +1295,7 @@ private fun StackEditorOverlay(side: StackSide, settings: StandbySettings, contr
             )
             Text(
                 "More settings…",
-                color = Orange,
+                color = Color.White,
                 fontSize = 16.sp,
                 modifier = Modifier
                     .noRippleClickable {
