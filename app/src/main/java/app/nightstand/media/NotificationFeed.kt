@@ -1,10 +1,12 @@
 package app.nightstand.media
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.graphics.drawable.toBitmap
@@ -49,16 +51,38 @@ object NotificationFeed {
         if (n.category in ignoredCategories) return
         val extras = n.extras
         if (extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return
+        var override = NotificationListenerService.Ranking.VISIBILITY_NO_OVERRIDE
         if (rankingMap != null) {
             val ranking = NotificationListenerService.Ranking()
             if (rankingMap.getRanking(sbn.key, ranking)) {
                 if (ranking.importance < NotificationManager.IMPORTANCE_DEFAULT) return
+                // Android pops high-priority notifications up on top of StandBy by itself; showing our
+                // banner as well would give two at once. Ours is only for the quieter ones it doesn't,
+                // and never when Do Not Disturb hides pop-ups.
+                if (ranking.importance >= NotificationManager.IMPORTANCE_HIGH) return
+                if (ranking.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK != 0) return
+                override = ranking.lockscreenVisibilityOverride
             }
         }
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
+        var title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        var text = (extras.getCharSequence(Notification.EXTRA_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
+
+        // StandBy sits on the lock screen, so follow the lock screen's own privacy rules (as Android's
+        // System UI does): "secret" never shows; "private" shows its public version when the user hides
+        // sensitive content for this app, or for every app.
+        if (isLocked(ctx)) {
+            val secret = Notification.VISIBILITY_SECRET
+            if (n.visibility == secret || override == secret || settingOff(ctx, "lock_screen_show_notifications")) return
+            val redact = override == Notification.VISIBILITY_PRIVATE ||
+                (n.visibility == Notification.VISIBILITY_PRIVATE && settingOff(ctx, "lock_screen_allow_private_notifications"))
+            if (redact) {
+                val pub = n.publicVersion?.extras
+                title = pub?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                text = pub?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            }
+        }
 
         val signature = "${sbn.key}|$title|$text"
         if (signature == lastSignature) return
@@ -83,4 +107,16 @@ object NotificationFeed {
             IncomingNotification(sbn.key, sbn.packageName, label, icon, title, text, n.contentIntent),
         )
     }
+
+    private fun isLocked(ctx: Context): Boolean =
+        ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
+
+    /**
+     * True when the phone's lock-screen setting [key] is turned off ("don't show notifications" /
+     * "hide sensitive content"). If Android won't let apps read it, only the per-app and
+     * per-notification rules apply.
+     */
+    private fun settingOff(ctx: Context, key: String): Boolean = runCatching {
+        Settings.Secure.getInt(ctx.contentResolver, key, 1) == 0
+    }.getOrDefault(false)
 }
