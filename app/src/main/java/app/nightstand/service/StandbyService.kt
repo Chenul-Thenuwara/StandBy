@@ -151,6 +151,15 @@ class StandbyService : Service() {
                 lastPosture = st.posture
             }
         }
+        // Look for a new version on GitHub now and then (at most every 12 hours; see AppUpdates).
+        scope.launch {
+            while (true) {
+                if (SettingsStore.flow.value.checkUpdates) {
+                    app.nightstand.update.AppUpdates.check(this@StandbyService, notify = true)
+                }
+                kotlinx.coroutines.delay(3 * 60 * 60 * 1000L)
+            }
+        }
         scope.launch {
             SettingsStore.flow.map { it.enabled }.distinctUntilChanged().collect { enabled ->
                 if (!enabled) stopSelf()

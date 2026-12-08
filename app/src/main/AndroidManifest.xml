@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installing updates downloaded from this project's GitHub Releases (Android asks each time). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- No photo permission: Photos shows only the pictures you pick, which Nightstand copies. -->
 
     <!-- Lets us show the name and icon of apps that post notifications / play music -->
@@ -111,5 +113,10 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- Results from Android's installer while updating from GitHub Releases. -->
+        <receiver
+            android:name=".update.UpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>
