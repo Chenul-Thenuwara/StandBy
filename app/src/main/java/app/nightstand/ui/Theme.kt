@@ -58,10 +58,10 @@ fun NightstandTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         typography = NightstandType,
         colorScheme = darkColorScheme(
-            primary = Color(0xFFFFA24C),
-            onPrimary = Color(0xFF261400),
-            primaryContainer = Color(0xFF3A2410),
-            onPrimaryContainer = Color(0xFFFFDDBF),
+            primary = Color(0xFFF2F2F5),
+            onPrimary = Color(0xFF0B0B0D),
+            primaryContainer = Color(0xFF2A2A30),
+            onPrimaryContainer = Color(0xFFF2F2F5),
             secondary = Color(0xFF7CC4FF),
             background = Color(0xFF0B0B0D),
             onBackground = Color(0xFFF2F2F5),

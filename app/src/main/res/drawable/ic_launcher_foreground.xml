@@ -16,7 +16,7 @@
         android:fillColor="#00000000"
         android:pathData="M45,54 A9,9 0 1 0 63,54 A9,9 0 1 0 45,54 Z"
         android:strokeWidth="2.6"
-        android:strokeColor="#FFFFA24C" />
+        android:strokeColor="#FFFFFFFF" />
     <!-- hands -->
     <path
         android:fillColor="#00000000"

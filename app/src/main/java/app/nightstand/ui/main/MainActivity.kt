@@ -44,6 +44,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import app.nightstand.home.TuyaCloud
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,19 +97,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nightstand.core.ANY_PLAYER
 import app.nightstand.core.APPLE_MUSIC_PACKAGE
 import app.nightstand.core.ClockFace
+import app.nightstand.core.ClockLook
 import app.nightstand.core.NightMode
 import app.nightstand.core.Perms
-import app.nightstand.core.PhotoSource
 import app.nightstand.core.SettingsStore
 import app.nightstand.core.StandbySettings
 import app.nightstand.core.TimeFormat
 import app.nightstand.core.Xiaomi
-import app.nightstand.data.Album
 import app.nightstand.data.ChooseFromGooglePhotos
 import app.nightstand.data.GoogleApps
 import app.nightstand.data.PickedPhotos
 import app.nightstand.data.Cities
-import app.nightstand.data.PhotoRepository
 import app.nightstand.data.Place
 import app.nightstand.data.WeatherRepository
 import app.nightstand.home.HomeState
@@ -114,6 +118,9 @@ import app.nightstand.standby.StandbyActivity
 import app.nightstand.ui.AccentColors
 import app.nightstand.ui.AccentNames
 import app.nightstand.ui.CardColor
+import app.nightstand.ui.ClockFontChooser
+import app.nightstand.ui.accentFor
+import app.nightstand.ui.floatPaletteFor
 import app.nightstand.ui.Dim
 import app.nightstand.ui.FloatPaletteNames
 import app.nightstand.ui.FloatPalettes
@@ -159,13 +166,15 @@ class MainActivity : ComponentActivity() {
         resumeTick.intValue++
         StandbyService.start(this)
         NowPlayingRepository.refresh()
+        SmartHome.refresh(this)
     }
 }
 
-private val Orange = Color(0xFFFFA24C)
+/** The app's accent: plain white on black. */
+private val Accent = Color(0xFFF2F2F5)
 private val Green = Color(0xFF4ADE80)
 
-private enum class MainDialog { LEFT_STACK, RIGHT_STACK, CITIES, ALBUMS, WEATHER_CITY, HOME_DEVICES }
+private enum class MainDialog { LEFT_STACK, RIGHT_STACK, CITIES, WEATHER_CITY, HOME_DEVICES }
 
 /** What the phone has allowed so far. null = this phone won't say. */
 private data class SetupStatus(
@@ -178,7 +187,6 @@ private data class SetupStatus(
     val miuiBackground: Boolean?,
     val calendar: Boolean,
     val location: Boolean,
-    val photos: Boolean,
 ) {
     val missing: Int
         get() = listOf(notificationAccess, postNotifications, overlay, fullScreen, battery, miuiLockScreen != false, miuiBackground != false)
@@ -195,7 +203,6 @@ private data class SetupStatus(
             miuiBackground = if (Xiaomi.isXiaomi) Xiaomi.miuiOp(c, Xiaomi.OP_BACKGROUND_START_ACTIVITY) else null,
             calendar = Perms.calendar(c),
             location = Perms.location(c),
-            photos = Perms.photos(c),
         )
     }
 }
@@ -237,7 +244,7 @@ private fun MainScreen(resumeTick: Int) {
         item { SectionTitle("Clock") }
         item { ClockCard(settings) { dialog = it } }
         item { SectionTitle("Photos") }
-        item { PhotosCard(settings, status, request) { dialog = it } }
+        item { PhotosCard(settings) }
         item { SectionTitle("Weather") }
         item { WeatherCard(settings, status, request, refreshWeather) { dialog = it } }
         item { AboutCard() }
@@ -248,7 +255,6 @@ private fun MainScreen(resumeTick: Int) {
         MainDialog.RIGHT_STACK -> StackDialog("Right stack", settings.rightStack, { l -> SettingsStore.update { it.copy(rightStack = l) } }) { dialog = null }
         MainDialog.CITIES -> CitiesDialog(settings.worldCities, { l -> SettingsStore.update { it.copy(worldCities = l) } }) { dialog = null }
         MainDialog.HOME_DEVICES -> HomeDevicesDialog(settings.homeDevices, { l -> SettingsStore.update { it.copy(homeDevices = l) } }) { dialog = null }
-        MainDialog.ALBUMS -> AlbumsDialog(settings.photoAlbums, { set -> SettingsStore.update { it.copy(photoAlbums = set) } }) { dialog = null }
         MainDialog.WEATHER_CITY -> CityDialog(
             onPicked = { p ->
                 SettingsStore.update {
@@ -393,7 +399,7 @@ private fun Hint(text: String, actionLabel: String? = null, onAction: (() -> Uni
         if (actionLabel != null && onAction != null) {
             Text(
                 actionLabel,
-                color = Orange,
+                color = Accent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable(onClick = onAction).padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
@@ -408,7 +414,7 @@ private fun StatusDot(done: Boolean?) {
         true -> Box(Modifier.size(26.dp).clip(CircleShape).background(Green).padding(5.dp)) {
             Glyph(GlyphType.CHECK, Modifier.fillMaxSize(), Color(0xFF0B2614))
         }
-        false -> Box(Modifier.size(26.dp).clip(CircleShape).border(2.5.dp, Orange, CircleShape))
+        false -> Box(Modifier.size(26.dp).clip(CircleShape).border(2.5.dp, Accent, CircleShape))
         null -> Box(Modifier.size(26.dp).clip(CircleShape).border(2.5.dp, Dim, CircleShape))
     }
 }
@@ -434,12 +440,12 @@ private fun SetupRow(title: String, detail: String, done: Boolean?, onFix: () ->
         } else {
             Text(
                 if (done == false) "Turn on" else "Check",
-                color = Color(0xFF261400),
+                color = Color(0xFF0B0B0D),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (done == false) Orange else Color(0xFFB9B9C2))
+                    .background(if (done == false) Accent else Color(0xFFB9B9C2))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -462,9 +468,9 @@ private fun AppMark(modifier: Modifier) {
         drawRoundRect(Color.White.copy(alpha = 0.85f), tl, Size(w, h), CornerRadius(h * 0.24f), style = Stroke(stroke))
         val c = center
         val r = h * 0.3f
-        drawCircle(Orange, r, c, style = Stroke(stroke))
-        drawLine(Orange, c, c + Offset(0f, -r * 0.62f), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(Orange, c, c + Offset(r * 0.5f, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawCircle(Accent, r, c, style = Stroke(stroke))
+        drawLine(Accent, c, c + Offset(0f, -r * 0.62f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(Accent, c, c + Offset(r * 0.5f, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 
@@ -630,7 +636,11 @@ private fun DisplayCard(s: StandbySettings) {
             SettingsStore.update { it.copy(showNotifications = v) }
         }
         if (s.showNotifications) {
-            SwitchRow("Show notification text", "Otherwise only the app name shows until you tap.", s.notificationPreviews) { v ->
+            SwitchRow(
+                "Show notification text",
+                "Otherwise only the app name shows until you tap. Apps and chats you've hidden from the lock screen stay hidden.",
+                s.notificationPreviews,
+            ) { v ->
                 SettingsStore.update { it.copy(notificationPreviews = v) }
             }
         }
@@ -710,8 +720,28 @@ private fun ClockCard(s: StandbySettings, open: (MainDialog) -> Unit) {
                 }
             }
         }
+        if (face == ClockFace.DIGITAL || face == ClockFace.FLOAT || face == ClockFace.SOLAR) {
+            val font = s.fontFor(face)
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
+                Text("Font", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(font.label, color = Dim, fontSize = 14.sp)
+            }
+            val sample = when (face) {
+                ClockFace.FLOAT -> floatPaletteFor(s.colorIndex(face)).first()
+                ClockFace.SOLAR -> Color.White
+                else -> accentFor(s.colorIndex(face))
+            }
+            ClockFontChooser(font, sample, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { f ->
+                SettingsStore.update { it.copy(clockFonts = it.clockFonts + (face to f)) }
+            }
+        }
+        if (face == ClockFace.DIGITAL || face == ClockFace.FLOAT) {
+            ChoiceRow("Look", ClockLook.entries.map { it.label }, s.lookFor(face).ordinal) { i ->
+                SettingsStore.update { it.copy(clockLooks = it.clockLooks + (face to ClockLook.entries[i])) }
+            }
+        }
         ActionRow("World Clock cities", s.worldCities.joinToString(", ").ifBlank { "None" }) { open(MainDialog.CITIES) }
-        Hint("On StandBy, swipe up or down on the clock to change style, or long-press it to change colour.")
+        Hint("On StandBy, swipe up or down on the clock to change style, or long-press it to change the colour and font.")
     }
 }
 
@@ -731,7 +761,7 @@ private fun Swatch(brush: Brush, name: String, selected: Boolean, size: Dp, onCl
 }
 
 @Composable
-private fun PhotosCard(s: StandbySettings, status: SetupStatus, request: (Array<String>) -> Unit, open: (MainDialog) -> Unit) {
+private fun PhotosCard(s: StandbySettings) {
     val intervals = listOf(10, 20, 60, 300)
     val labels = listOf("10 s", "20 s", "1 min", "5 min")
     val ctx = LocalContext.current
@@ -742,41 +772,23 @@ private fun PhotosCard(s: StandbySettings, status: SetupStatus, request: (Array<
     val chooser = rememberLauncherForActivityResult(ChooseFromGooglePhotos()) { uris -> PickedPhotos.add(ctx, uris) }
     var confirmClear by remember { mutableStateOf(false) }
     SettingsCard {
-        ChoiceRow(
-            "Show photos from",
-            PhotoSource.entries.map { it.label },
-            s.photoSource.ordinal,
-            when (s.photoSource) {
-                PhotoSource.PHONE -> "Pictures saved on this phone."
-                PhotoSource.PICKED -> "Photos you choose in Google Photos, from any album, even ones only in the cloud."
+        val p = progress
+        ActionRow(
+            if (picked > 0) "Add more photos" else "Choose photos",
+            when {
+                p != null -> "Adding ${p.done} of ${p.total}…"
+                picked > 0 -> "$picked chosen"
+                else -> "None yet"
             },
-        ) { i -> SettingsStore.update { it.copy(photoSource = PhotoSource.entries[i]) } }
-        if (s.photoSource == PhotoSource.PICKED) {
-            val p = progress
-            ActionRow(
-                if (picked > 0) "Add more photos" else "Choose photos",
-                when {
-                    p != null -> "Adding ${p.done} of ${p.total}…"
-                    picked > 0 -> "$picked chosen"
-                    else -> "None yet"
-                },
-            ) { if (p == null) chooser.launch(Unit) }
-            Hint(
-                if (hasGooglePhotos) {
-                    "Opens Google Photos: open an album and tick the photos you want (tick a date to take the whole day), then tap Done. Nightstand keeps its own small copy, so they show offline and no photo access is needed."
-                } else {
-                    "Google Photos isn't installed, so the phone's own photo picker opens instead."
-                },
-                if (picked > 0 && p == null) "Clear" else null,
-            ) { confirmClear = true }
-        } else if (!status.photos) {
-            SetupRow("Photo access", "For the Photos view and the Photos widget.", false) { request(Perms.photoPermissions) }
-        } else {
-            ActionRow(
-                "Albums",
-                if (s.photoAlbums.isEmpty()) "All photos (screenshots skipped)" else "${s.photoAlbums.size} selected",
-            ) { open(MainDialog.ALBUMS) }
-        }
+        ) { if (p == null) chooser.launch(Unit) }
+        Hint(
+            if (hasGooglePhotos) {
+                "Only the photos you choose here show on StandBy. Opens Google Photos: open an album and tick the photos you want (tick a date to take the whole day), then tap Done. Nightstand keeps its own small copy, so they show offline and it never sees your other photos."
+            } else {
+                "Only the photos you choose here show on StandBy. Google Photos isn't installed, so the phone's own photo picker opens instead."
+            },
+            if (picked > 0 && p == null) "Clear" else null,
+        ) { confirmClear = true }
         ChoiceRow("Change photo every", labels, intervals.indexOf(s.photoIntervalSec).coerceAtLeast(0)) { i ->
             SettingsStore.update { it.copy(photoIntervalSec = intervals[i]) }
         }
@@ -827,11 +839,16 @@ private fun WeatherCard(
 
 @Composable
 private fun AboutCard() {
+    val ctx = LocalContext.current
+    // The installed version, so this never goes stale.
+    val version = remember {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 18.dp)) {
-        Text("Nightstand 1.0", color = Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text("Nightstand $version".trim(), color = Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Text(
             "An independent bedside-clock app. Not made by or affiliated with Apple. " +
-                "Weather from Open-Meteo.",
+                "Weather from Open-Meteo. Earth images: NASA. Country borders: Natural Earth.",
             color = Dim,
             fontSize = 12.sp,
         )
@@ -895,63 +912,15 @@ private fun CitiesDialog(selected: List<String>, onChange: (List<String>) -> Uni
 }
 
 @Composable
-private fun AlbumsDialog(selected: Set<String>, onChange: (Set<String>) -> Unit, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    val albums by produceState<List<Album>?>(null) { value = PhotoRepository.albums(ctx) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-        title = { Text("Albums") },
-        text = {
-            val list = albums
-            when {
-                list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-                list.isEmpty() -> Text("No albums found on this phone.", color = Dim)
-                else -> LazyColumn(Modifier.heightIn(max = 440.dp)) {
-                    item {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onChange(emptySet()) }.padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = selected.isEmpty(), onCheckedChange = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("All photos", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                    items(list, key = { it.id }) { album ->
-                        val checked = album.id in selected
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onChange(if (checked) selected - album.id else selected + album.id) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Spacer(Modifier.width(8.dp))
-                            AlbumThumb(album.cover)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(album.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${album.count} photos", color = Dim, fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        },
-    )
-}
-
-@Composable
 private fun SmartHomeCard(s: StandbySettings, open: (MainDialog) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val home by SmartHome.state.collectAsStateWithLifecycle()
+    val home by SmartHome.googleState.collectAsStateWithLifecycle()
+    val all by SmartHome.state.collectAsStateWithLifecycle()
+    val tuya by TuyaCloud.status.collectAsStateWithLifecycle()
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var tuyaDialog by remember { mutableStateOf(false) }
     val connect: (Boolean) -> Unit = { again ->
         if (!busy) {
             busy = true
@@ -962,7 +931,16 @@ private fun SmartHomeCard(s: StandbySettings, open: (MainDialog) -> Unit) {
             }
         }
     }
+    val devices = (all as? HomeState.Connected)?.devices.orEmpty()
     SettingsCard {
+        if (devices.isNotEmpty()) {
+            val shown = SmartHome.pick(devices, s.homeDevices)
+            ActionRow(
+                "Devices on StandBy",
+                if (s.homeDevices.isEmpty()) "Automatic: " + shown.joinToString(", ") { it.name } else shown.joinToString(", ") { it.name },
+            ) { open(MainDialog.HOME_DEVICES) }
+        }
+        // Google Home.
         when (val h = home) {
             HomeState.Unavailable -> Hint("Switches for your Google Home devices need Google Play services, which this phone doesn't have.")
             HomeState.NotConnected -> {
@@ -973,30 +951,125 @@ private fun SmartHomeCard(s: StandbySettings, open: (MainDialog) -> Unit) {
                 ) { connect(false) }
                 Hint("Google asks you to pick your home and allow Nightstand to see and control its devices.")
             }
-            HomeState.Loading -> Hint(if (busy) "Waiting for Google Home…" else "Loading your devices…")
-            is HomeState.Connected -> {
-                val shown = SmartHome.pick(h.devices, s.homeDevices)
-                ActionRow(
-                    "Devices on StandBy",
-                    when {
-                        h.devices.isEmpty() -> "None found"
-                        s.homeDevices.isEmpty() -> "Automatic: " + shown.joinToString(", ") { it.name }
-                        else -> shown.joinToString(", ") { it.name }
-                    },
-                ) { open(MainDialog.HOME_DEVICES) }
-                Hint(
-                    if (h.devices.isEmpty()) {
-                        "Google Home didn't share any devices that switch on and off. Tap Change access to pick more."
-                    } else {
-                        "${h.devices.size} devices can be switched. Tap one on the Home widget to turn it on or off."
-                    },
-                    "Change access",
-                ) { connect(true) }
-            }
+            HomeState.Loading -> Hint(if (busy) "Waiting for Google Home…" else "Loading your Google Home devices…")
+            is HomeState.Connected -> Hint(
+                "Google Home: " + when (h.devices.size) {
+                    0 -> "no devices with an on/off switch shared."
+                    1 -> "1 device."
+                    else -> "${h.devices.size} devices."
+                } + " Missing some? Tap Change access and allow them on Google's screen.",
+                "Change access",
+            ) { connect(true) }
             is HomeState.Failed -> Hint(h.message, "Try again") { connect(true) }
         }
         message?.let { Hint(it) }
+        // Tuya / Smart Life, for devices Google won't share.
+        when (val t = tuya) {
+            TuyaCloud.Status.Off -> ActionRow(
+                "Tuya / Smart Life",
+                "Not connected. For Tuya devices Google Home doesn't share, like Zigbee lamps.",
+            ) { tuyaDialog = true }
+            TuyaCloud.Status.Loading -> Hint("Loading your Tuya devices…", "Keys") { tuyaDialog = true }
+            is TuyaCloud.Status.Ok -> Hint(
+                "Tuya / Smart Life: " + if (t.devices == 1) "1 device." else "${t.devices} devices.",
+                "Keys",
+            ) { tuyaDialog = true }
+            is TuyaCloud.Status.Failed -> Hint("Tuya: ${t.message}", "Try again") { TuyaCloud.refresh(force = true) }
+        }
+        if (devices.isNotEmpty()) {
+            SwitchRow(
+                "Use switches while locked",
+                "Off: StandBy asks for your fingerprint, face or PIN before switching a device.",
+                s.homeSwitchesLocked,
+            ) { v -> SettingsStore.update { it.copy(homeSwitchesLocked = v) } }
+        }
     }
+    if (tuyaDialog) TuyaKeysDialog { tuyaDialog = false }
+}
+
+/** Access ID, Secret and data centre of the person's own Tuya cloud project. */
+@Composable
+private fun TuyaKeysDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val connected = remember { TuyaCloud.isSetUp(ctx) }
+    var accessId by remember { mutableStateOf(TuyaCloud.savedAccessId(ctx).orEmpty()) }
+    var secret by remember { mutableStateOf("") }
+    var region by remember { mutableStateOf(TuyaCloud.savedRegion(ctx) ?: TuyaCloud.Region.INDIA) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        confirmButton = {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val r = TuyaCloud.connect(ctx, accessId, secret, region)
+                        busy = false
+                        if (r == null) onDismiss() else error = r
+                    }
+                },
+            ) { Text(if (busy) "Checking…" else "Connect") }
+        },
+        dismissButton = {
+            Row {
+                if (connected) {
+                    TextButton(enabled = !busy, onClick = { TuyaCloud.disconnect(ctx); onDismiss() }) { Text("Disconnect") }
+                }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+        title = { Text("Tuya / Smart Life") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                // At the top, so it's seen without scrolling.
+                error?.let {
+                    Text(it, color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(10.dp))
+                }
+                Text(
+                    "Uses your own free Tuya cloud project. Make one at iot.tuya.com, link your Smart Life " +
+                        "account to it (Devices > Link App Account), then copy its Access ID and Access Secret here. " +
+                        "Step by step: TUYA_SETUP.md in the Nightstand project on your computer.",
+                    color = Dim, fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = accessId,
+                    onValueChange = { accessId = it },
+                    singleLine = true,
+                    label = { Text("Access ID / Client ID") },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = secret,
+                    onValueChange = { secret = it },
+                    singleLine = true,
+                    label = { Text(if (connected) "Access Secret (enter again to change)" else "Access Secret") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("Data centre (the one your cloud project uses)", fontSize = 13.sp, color = Dim)
+                TuyaCloud.Region.entries.forEach { r ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { region = r }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = r == region, onClick = { region = r })
+                        Text(r.label, fontSize = 15.sp)
+                    }
+                }
+                Text("Kept encrypted on this phone and sent only to Tuya.", color = Dim, fontSize = 12.sp)
+            }
+        },
+    )
 }
 
 @Composable
@@ -1046,15 +1119,6 @@ private fun HomeDevicesDialog(selected: List<String>, onChange: (List<String>) -
             }
         },
     )
-}
-
-@Composable
-private fun AlbumThumb(uri: Uri) {
-    val ctx = LocalContext.current
-    val bmp by produceState<ImageBitmap?>(null, uri) { value = PhotoRepository.load(ctx, uri, 160)?.asImageBitmap() }
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF26262C))) {
-        bmp?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-    }
 }
 
 @Composable
