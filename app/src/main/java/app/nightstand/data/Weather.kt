@@ -49,13 +49,29 @@ data class Weather(
 
 data class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
 
+/**
+ * Reads a whole response as UTF-8, but stops with an IOException past [max] bytes, so a broken or
+ * hostile server can't make the app run out of memory. Real answers are a few kB.
+ */
+internal fun java.io.InputStream.readTextCapped(max: Int = 2 * 1024 * 1024): String = use { input ->
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    while (true) {
+        val n = input.read(buf)
+        if (n < 0) break
+        if (out.size() + n > max) throw java.io.IOException("Response too large")
+        out.write(buf, 0, n)
+    }
+    out.toString(Charsets.UTF_8.name())
+}
+
 internal fun httpGet(url: String): String? = try {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
     conn.setRequestProperty("User-Agent", "Nightstand-Android/1.0")
     try {
-        if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
+        if (conn.responseCode in 200..299) conn.inputStream.readTextCapped() else null
     } finally {
         conn.disconnect()
     }

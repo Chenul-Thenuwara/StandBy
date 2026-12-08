@@ -2,6 +2,7 @@ package app.nightstand.media
 
 import android.content.Context
 import app.nightstand.core.SettingsStore
+import app.nightstand.data.readTextCapped
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -187,7 +188,7 @@ object LyricsRepository {
         conn.setRequestProperty("Accept", "application/json")
         try {
             return when (val code = conn.responseCode) {
-                200 -> conn.inputStream.bufferedReader().use { it.readText() }
+                200 -> conn.inputStream.readTextCapped()
                 404 -> null
                 429, 503 -> {
                     if (attempt > 0) throw java.io.IOException("busy")
