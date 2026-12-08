@@ -1100,7 +1100,26 @@ private fun AlarmWidget(wc: WidgetContext) {
         }
         Spacer(Modifier.weight(1f))
         val t = alarm
-        if (t == null) {
+        // Android names only one next alarm. When another app's (a Calendar reminder) is first, the
+        // Google Clock alarm behind it can't be seen until that one has passed.
+        val hidden = remember(wake, now.toLocalTime().hour, now.toLocalTime().minute) {
+            if (wake == null && hasGoogleClock) NextAlarm.hiddenBehind(ctx) else null
+        }
+        if (t == null && hidden != null) {
+            val hz = Instant.ofEpochMilli(hidden.time).atZone(now.zone)
+            val what = if (hidden.pkg?.contains("calendar", ignoreCase = true) == true) {
+                "a Calendar reminder"
+            } else {
+                GoogleApps.appName(ctx, hidden.pkg)?.let { "an alarm from $it" } ?: "another app's alarm"
+            }
+            val at = formatClock(hz, wc.h24) + if (wc.h24) "" else " " + amPm(hz.hour)
+            Text("Alarm hidden", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${what.replaceFirstChar { it.uppercase() }} at $at is ahead of your Google Clock alarm. " +
+                    "Android shares only the first one, so yours shows here after that.",
+                color = Dim, fontSize = 17.sp,
+            )
+        } else if (t == null) {
             Text("No alarm", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 if (hasGoogleClock) "Tap to set one in Google Clock." else "Tap to set one in your Clock app.",

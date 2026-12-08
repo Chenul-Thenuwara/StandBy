@@ -114,6 +114,15 @@
             </intent-filter>
         </receiver>
 
+        <!-- Remembers Google Clock's next alarm while a Calendar reminder hides it (see NextAlarm). -->
+        <receiver
+            android:name=".data.NextAlarmReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Results from Android's installer while updating from GitHub Releases. -->
         <receiver
             android:name=".update.UpdateReceiver"

@@ -95,7 +95,7 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 ### Widgets
 
 - **Calendar** and **Up Next** show your Google Calendar events. Tap an event to open it.
-- **Alarm** shows your next Google Clock alarm. It skips calendar reminders and other clock apps' alarms, such as Xiaomi Clock's Bedtime.
+- **Alarm** shows your next Google Clock alarm. It skips calendar reminders and other clock apps' alarms, such as Xiaomi Clock's Bedtime. Android shares only one "next alarm", so while a calendar reminder is ahead of yours the widget says so, and shows your alarm again once the reminder has passed.
 - **Weather** shows the current weather and the forecast from [Open-Meteo](https://open-meteo.com). It needs no account and no API key.
 - **Home** shows switches for your smart-home devices:
   - **Google Home** lights, plugs and fans. These need the setup in [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md).
@@ -257,9 +257,9 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
    ```
 4. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
    ```powershell
-   git tag v1.21
+   git tag v1.22
    git push origin main --tags
-   gh release create v1.21 Nightstand.apk --title "Nightstand 1.21" --generate-notes
+   gh release create v1.22 Nightstand.apk --title "Nightstand 1.22" --generate-notes
    ```
    Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
 
