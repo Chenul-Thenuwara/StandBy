@@ -59,19 +59,7 @@ private val Shade = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), blur
 @Composable
 fun PhotosPage(settings: StandbySettings, h24: Boolean, controller: StandbyController) {
     val ctx = LocalContext.current
-    val permitted = remember(settings.photoSource) { photosAllowed(ctx, settings) }
-    if (!permitted) {
-        Box(Modifier.fillMaxSize().padding(BurnInBleed)) {
-            CenterMessage(
-            icon = { Glyph(GlyphType.PHOTO, Modifier.size(60.dp), Color(0xFFFFD84D)) },
-            title = "Show your photos here",
-            body = "Allow photo access, or choose photos from Google Photos, in Nightstand settings. Tap to open them.",
-            onClick = { controller.openSettings() },
-            )
-        }
-        return
-    }
-    val uris by rememberPhotoUris(settings)
+    val uris by rememberPhotoUris()
     val list = uris
     var index by remember { mutableIntStateOf(0) }
     LaunchedEffect(index, list, settings.photoIntervalSec) {
@@ -110,9 +98,8 @@ fun PhotosPage(settings: StandbySettings, h24: Boolean, controller: StandbyContr
             list.isEmpty() -> Box(Modifier.fillMaxSize().padding(BurnInBleed)) {
                 CenterMessage(
                     icon = { Glyph(GlyphType.PHOTO, Modifier.size(60.dp), Faint) },
-                    title = "No photos found",
-                    body = if (settings.photoSource == app.nightstand.core.PhotoSource.PICKED) "Choose photos from Google Photos in Nightstand settings."
-                    else "Pick albums in Nightstand settings.",
+                    title = "Show your photos here",
+                    body = "Choose the photos to show in Nightstand settings. Tap to open them.",
                     onClick = { controller.openSettings() },
                 )
             }

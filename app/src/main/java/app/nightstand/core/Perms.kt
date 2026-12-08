@@ -85,23 +85,6 @@ object Perms {
     }
 
     // --- Optional data for widgets.
-    val photoPermissions: Array<String>
-        get() = when {
-            Build.VERSION.SDK_INT >= 34 -> arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-            )
-            Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
-            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-
-    fun photos(c: Context): Boolean = when {
-        Build.VERSION.SDK_INT >= 34 -> granted(c, Manifest.permission.READ_MEDIA_IMAGES) ||
-            granted(c, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-        Build.VERSION.SDK_INT >= 33 -> granted(c, Manifest.permission.READ_MEDIA_IMAGES)
-        else -> granted(c, Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
-
     fun calendar(c: Context): Boolean = granted(c, Manifest.permission.READ_CALENDAR)
 
     fun location(c: Context): Boolean = granted(c, Manifest.permission.ACCESS_COARSE_LOCATION)
