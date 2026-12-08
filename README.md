@@ -72,7 +72,7 @@ Nightstand has three views. Swipe left or right to move between them.
 
 - **Digital**: big, simple digits.
 - **Analog**: a classic dial with the date beside it.
-- **World**: a realistic globe that turns at the Earth's real speed, seen from space with the sun to the right. Satellite colours by day, city lights by night, and country borders. Your cities are listed beside it with their time difference.
+- **World**: a realistic globe centred on where you are. Day and night sweep across it with the real sun: satellite colours by day, city lights by night, with country borders. Drag it to spin the whole Earth, and when you let go it springs back to your location. Your cities are listed beside it with their time difference.
 - **Solar**: a landscape whose sky follows the real sun. It shows sunrise colours, drifting clouds, the moon in its real phase and stars at night, with sunrise and sunset times.
 - **Float**: big, soft digits in a gradient that slowly moves.
 

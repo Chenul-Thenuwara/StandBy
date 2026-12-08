@@ -3,7 +3,16 @@ package app.nightstand.standby
 import android.app.AlarmManager
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -563,9 +572,13 @@ fun relativeDayOffset(local: ZonedDateTime, other: ZonedDateTime): String {
     return "$day, $sign${h}h" + if (m != 0) " ${m}m" else ""
 }
 
-/** Where we look from: this many degrees of longitude west of the noon point (negative = sun to the right). */
-private const val VIEW_FROM_SUN_DEG = -55.0
 private const val GLOBE_TICK_S = 6L
+
+/** While the globe is being dragged or springing back it's drawn this small (in pixels), so it keeps up. */
+private const val GLOBE_MOVING_PX = 340
+
+/** One drawn frame of the globe and the point it's centred on. */
+private class GlobeFrame(val image: ImageBitmap, val lat: Double, val lon: Double)
 
 @Composable
 private fun Globe(
@@ -577,25 +590,64 @@ private fun Globe(
     now: ZonedDateTime,
 ) {
     val ctx = LocalContext.current
-    // The Earth turns at its real speed (15° an hour), seen from a fixed point in space: the sun stays
-    // to the right, so sunrise and sunset hold still while the continents move from left to right.
-    // Redrawn every few seconds; at this speed that's well under a pixel each time.
+    // The globe faces your location and holds still; only day and night move across it, with the
+    // real sun. Redrawn every few seconds: the line between them moves 1.5° a minute.
     val tick = now.toEpochSecond() / GLOBE_TICK_S
+    val tickState = rememberUpdatedState(tick)
+    val homeLon = home.second
+    // Drag to spin the whole globe; let go and it springs back to your location.
+    // The offset is (degrees of longitude, degrees of latitude) away from home.
+    val spin = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var moving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // Drawn at the globe's real size on screen (capped), so the map stays sharp.
     var sizePx by remember { mutableIntStateOf(0) }
     val renderPx = (sizePx * 0.92f).roundToInt().coerceIn(0, 1100)
-    val rendered by produceState<Pair<ImageBitmap, Double>?>(null, tick, centerLat, renderPx) {
-        if (renderPx < 32) return@produceState
-        value = withContext(Dispatchers.Default) {
-            val instant = Instant.ofEpochSecond(tick * GLOBE_TICK_S)
-            val viewLon = Sun.subsolarPoint(instant).second + VIEW_FROM_SUN_DEG
-            renderEarth(ctx, renderPx, centerLat, viewLon, instant).asImageBitmap() to viewLon
-        }
+    var rendered by remember { mutableStateOf<GlobeFrame?>(null) }
+    LaunchedEffect(renderPx, centerLat, homeLon) {
+        if (renderPx < 32) return@LaunchedEffect
+        // conflate: while one frame is being drawn, only the newest position waits for the next.
+        snapshotFlow { Triple(tickState.value, spin.value, moving) }
+            .conflate()
+            .collect { (t, off, isMoving) ->
+                val lat = (centerLat + off.y).coerceIn(-85.0, 85.0)
+                val lon = homeLon + off.x
+                val px = if (isMoving) minOf(renderPx, GLOBE_MOVING_PX) else renderPx
+                val image = withContext(Dispatchers.Default) {
+                    renderEarth(ctx, px, lat, lon, Instant.ofEpochSecond(t * GLOBE_TICK_S)).asImageBitmap()
+                }
+                rendered = GlobeFrame(image, lat, lon)
+            }
     }
-    val image = rendered?.first
-    val centerLon = rendered?.second
+    val image = rendered?.image
+    val centerLon = rendered?.lon
+    val viewLat = rendered?.lat ?: centerLat
     val measurer = rememberTextMeasurer(cacheSize = 8)
-    Canvas(modifier.aspectRatio(1f).onSizeChanged { sizePx = minOf(it.width, it.height) }) {
+    Canvas(
+        modifier
+            .aspectRatio(1f)
+            .onSizeChanged { sizePx = minOf(it.width, it.height) }
+            .pointerInput(Unit) {
+                // Consuming the drag keeps the pages and clock faces from swiping meanwhile.
+                detectDragGestures(
+                    onDragStart = {
+                        moving = true
+                        scope.launch { spin.stop() }
+                    },
+                    onDragEnd = { scope.launch { springBack(spin) { moving = false } } },
+                    onDragCancel = { scope.launch { springBack(spin) { moving = false } } },
+                ) { change, drag ->
+                    change.consume()
+                    // Under the finger the surface moves about one radius per 57° of turn.
+                    val degPerPx = Math.toDegrees(1.0 / (size.width / 2f * 0.92f)).toFloat()
+                    val next = Offset(
+                        spin.value.x - drag.x * degPerPx,
+                        (spin.value.y + drag.y * degPerPx).coerceIn(-85f - centerLat.toFloat(), 85f - centerLat.toFloat()),
+                    )
+                    scope.launch { spin.snapTo(next) }
+                }
+            },
+    ) {
         val r = size.minDimension / 2f * 0.92f
         val c = center
         // Soft blue glow of the atmosphere around the planet.
@@ -616,7 +668,7 @@ private fun Globe(
             )
         }
         if (centerLon == null) return@Canvas
-        val phi0 = Math.toRadians(centerLat)
+        val phi0 = Math.toRadians(viewLat)
         val lam0 = Math.toRadians(centerLon)
         fun project(lat: Double, lon: Double): Offset? {
             val phi = Math.toRadians(lat)
@@ -640,6 +692,19 @@ private fun Globe(
             drawCircle(accent, r * 0.035f, p)
             drawCircle(Color.White, r * 0.014f, p)
         }
+    }
+}
+
+/** Turns the globe back to your location the short way round, then calls [done]. */
+private suspend fun springBack(spin: Animatable<Offset, AnimationVector2D>, done: () -> Unit) {
+    // After several spins, go back the short way (the view looks the same every 360°).
+    val x = spin.value.x
+    spin.snapTo(Offset(x - 360f * kotlin.math.round(x / 360f), spin.value.y))
+    try {
+        spin.animateTo(Offset.Zero, spring(dampingRatio = 0.85f, stiffness = 90f))
+    } finally {
+        // Also when a new drag interrupts it: that drag sets "moving" again itself.
+        if (spin.value == Offset.Zero) done()
     }
 }
 
