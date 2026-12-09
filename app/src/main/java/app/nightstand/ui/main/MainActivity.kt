@@ -864,6 +864,13 @@ private fun WeatherCard(
             SettingsStore.update { it.copy(fahrenheit = i == 1) }
             refresh()
         }
+        SwitchRow(
+            "Disaster alerts",
+            "Cyclones, earthquakes, tsunamis, floods, volcanoes and wildfires near you, from GDACS (UN and EU) and the " +
+                "tsunami warning centers. Nightstand downloads their worldwide lists and checks them on the phone, " +
+                "so your location isn't sent. Always follow your local authorities' warnings.",
+            s.disasterAlerts,
+        ) { v -> SettingsStore.update { it.copy(disasterAlerts = v) } }
         val w = weather
         Hint(
             if (w != null) "${w.place}: ${formatTemp(w.temperature)}, ${weatherLabel(w.code, w.isDay)}" else "No weather yet.",

@@ -45,6 +45,14 @@ data class Weather(
     val fetchedAt: Long,
     val lat: Double,
     val lon: Double,
+    /** Strongest wind gust now and over the next 24 hours, in km/h (NaN when unknown). */
+    val gustNow: Double = Double.NaN,
+    val gustMax24: Double = Double.NaN,
+    /** Rain expected over the next 24 hours, in mm (NaN when unknown). */
+    val rain24: Double = Double.NaN,
+    /** Hottest and coldest "feels like" temperature over the next 24 hours, in °C (NaN when unknown). */
+    val feelsMax24: Double = Double.NaN,
+    val feelsMin24: Double = Double.NaN,
 )
 
 data class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
@@ -197,8 +205,8 @@ object WeatherRepository {
             append(String.format(Locale.US, "%.4f", place.lat))
             append("&longitude=")
             append(String.format(Locale.US, "%.4f", place.lon))
-            append("&current=temperature_2m,weather_code,is_day")
-            append("&hourly=temperature_2m,weather_code,is_day")
+            append("&current=temperature_2m,weather_code,is_day,wind_gusts_10m")
+            append("&hourly=temperature_2m,weather_code,is_day,precipitation,wind_gusts_10m,apparent_temperature")
             append("&daily=weather_code,temperature_2m_max,temperature_2m_min")
             append("&timezone=auto&forecast_days=2")
             if (fahrenheit) append("&temperature_unit=fahrenheit")
@@ -231,6 +239,13 @@ object WeatherRepository {
                     isDay = (days?.optInt(i, 1) ?: 1) == 1,
                 )
             }
+            // The next 24 hours, for warnings worked out from the forecast (storms, heavy rain, heat).
+            val next = start until minOf(start + 24, times.length())
+            fun series(name: String) = hourly.optJSONArray(name)?.let { a ->
+                next.mapNotNull { i -> a.optDouble(i, Double.NaN).takeUnless { it.isNaN() } }
+            }.orEmpty()
+            val toC = { v: Double -> if (fahrenheit) (v - 32) * 5 / 9 else v }
+            val feels = series("apparent_temperature").map(toC)
             Weather(
                 place = place.name,
                 temperature = cur.getDouble("temperature_2m"),
@@ -243,6 +258,11 @@ object WeatherRepository {
                 fetchedAt = System.currentTimeMillis(),
                 lat = place.lat,
                 lon = place.lon,
+                gustNow = cur.optDouble("wind_gusts_10m", Double.NaN),
+                gustMax24 = series("wind_gusts_10m").maxOrNull() ?: Double.NaN,
+                rain24 = series("precipitation").takeIf { it.isNotEmpty() }?.sum() ?: Double.NaN,
+                feelsMax24 = feels.maxOrNull() ?: Double.NaN,
+                feelsMin24 = feels.minOrNull() ?: Double.NaN,
             )
         } catch (_: Throwable) {
             null
@@ -253,6 +273,8 @@ object WeatherRepository {
         put("place", w.place); put("t", w.temperature); put("code", w.code); put("day", w.isDay)
         put("hi", w.high); put("lo", w.low); put("f", w.fahrenheit); put("at", w.fetchedAt)
         put("lat", w.lat); put("lon", w.lon)
+        putOpt("gust", w.gustNow.finite()); putOpt("gust24", w.gustMax24.finite()); putOpt("rain24", w.rain24.finite())
+        putOpt("feelsMax", w.feelsMax24.finite()); putOpt("feelsMin", w.feelsMin24.finite())
         put("hours", JSONArray().apply {
             w.hourly.forEach { h ->
                 put(JSONObject().apply { put("h", h.hour); put("c", h.code); put("t", h.temp); put("d", h.isDay) })
@@ -278,8 +300,15 @@ object WeatherRepository {
             fetchedAt = o.optLong("at"),
             lat = o.optDouble("lat"),
             lon = o.optDouble("lon"),
+            gustNow = o.optDouble("gust"),
+            gustMax24 = o.optDouble("gust24"),
+            rain24 = o.optDouble("rain24"),
+            feelsMax24 = o.optDouble("feelsMax"),
+            feelsMin24 = o.optDouble("feelsMin"),
         )
     } catch (_: Throwable) {
         null
     }
 }
+
+private fun Double.finite(): Double? = takeUnless { it.isNaN() || it.isInfinite() }

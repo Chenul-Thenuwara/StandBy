@@ -169,6 +169,7 @@ class StandbyController(
         jobs += scope.launch {
             while (true) {
                 WeatherRepository.refreshIfStale(activity)
+                WeatherRepository.state.value?.let { app.nightstand.data.AlertRepository.refreshIfStale(it.lat, it.lon) }
                 delay(15 * 60_000L)
             }
         }

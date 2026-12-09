@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
-import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
@@ -747,7 +746,13 @@ private fun WeatherWidget(wc: WidgetContext) {
         )
         return
     }
+    val official by app.nightstand.data.AlertRepository.alert.collectAsStateWithLifecycle()
+    // Official warnings first; otherwise one worked out from the forecast (storms, heavy rain, heat).
+    val alert = (official.takeIf { wc.settings.disasterAlerts }) ?: remember(w) { app.nightstand.data.AlertRepository.fromForecast(w) }
+    val scene = sceneFor(w.code, w.isDay, alert)
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(weatherBackground(skyFor(w.code), w.isDay)))) {
+        // Still at night, so nothing moves while you sleep (and the panel can idle).
+        WeatherScene(scene, w.isDay, animate = !wc.night, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -769,12 +774,39 @@ private fun WeatherWidget(wc: WidgetContext) {
                 "H:${formatTemp(w.high)}  L:${formatTemp(w.low)}",
                 color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp,
             )
+            if (alert != null) {
+                Spacer(Modifier.height(12.dp))
+                AlertBlock(alert)
+            }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 HourCell("Now", w.code, w.isDay, w.temperature)
                 w.hourly.take(5).forEach { h -> HourCell(hourLabel(h.hour, wc.h24), h.code, h.isDay, h.temp) }
             }
         }
+    }
+}
+
+/** A warning on the Weather card: what it is, how far or how strong, and who says so. */
+@Composable
+private fun AlertBlock(a: app.nightstand.data.WeatherAlert) {
+    val tint = if (a.severe) Color(0xFFFF453A) else Color(0xFFFFB020)
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.Black.copy(alpha = 0.42f))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(GlyphType.WARNING, Modifier.size(20.dp), tint)
+            Spacer(Modifier.width(8.dp))
+            Text(a.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(a.detail, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+        Text(
+            if (a.source == "Forecast") "From the forecast" else "Alert from ${a.source}",
+            color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -1037,15 +1069,10 @@ private fun BatteryWidget(wc: WidgetContext) {
         b.percent in 0..20 -> Red
         else -> Color.White
     }
-    // When it'll be full, by Android's own estimate (refreshed as the level changes, and every few minutes).
-    val fullAt by produceState(0L, b.percent, b.charging) {
+    // When it'll be full (refreshed as the level changes, and every few minutes).
+    val fullAt by produceState(0L, b) {
         while (true) {
-            val left = try {
-                ctx.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
-            } catch (_: Throwable) {
-                -1L
-            }
-            value = if (left > 0) System.currentTimeMillis() + left else 0L
+            value = app.nightstand.core.ChargeEstimate.fullAt(ctx, b)
             kotlinx.coroutines.delay(5 * 60_000L)
         }
     }

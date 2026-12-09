@@ -115,6 +115,8 @@ data class StandbySettings(
     val photoIntervalSec: Int = 20,
     // Weather
     val weatherUseDeviceLocation: Boolean = true,
+    /** Official disaster alerts near you (GDACS, tsunami.gov) on the Weather widget. */
+    val disasterAlerts: Boolean = true,
     val weatherPlace: String = "",
     val weatherLat: Double = Double.NaN,
     val weatherLon: Double = Double.NaN,
@@ -236,6 +238,7 @@ object SettingsStore {
             clockLooks = looks,
             photoIntervalSec = p.getInt("photo_interval", d.photoIntervalSec),
             weatherUseDeviceLocation = p.getBoolean("weather_device_location", d.weatherUseDeviceLocation),
+            disasterAlerts = p.getBoolean("disaster_alerts", d.disasterAlerts),
             weatherPlace = p.getString("weather_place", d.weatherPlace) ?: "",
             weatherLat = p.double("weather_lat"),
             weatherLon = p.double("weather_lon"),
@@ -291,6 +294,7 @@ object SettingsStore {
             remove("photo_albums")
             putInt("photo_interval", s.photoIntervalSec)
             putBoolean("weather_device_location", s.weatherUseDeviceLocation)
+            putBoolean("disaster_alerts", s.disasterAlerts)
             putString("weather_place", s.weatherPlace)
             putLong("weather_lat", java.lang.Double.doubleToRawLongBits(s.weatherLat))
             putLong("weather_lon", java.lang.Double.doubleToRawLongBits(s.weatherLon))
