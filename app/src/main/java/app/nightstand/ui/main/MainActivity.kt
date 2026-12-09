@@ -596,8 +596,13 @@ private fun BehaviourCard(s: StandbySettings) {
             "Wait before opening",
             delays.map { "$it s" },
             delays.indexOf(s.launchDelaySec).coerceAtLeast(0),
-            "How long the phone must sit still on its side first.",
+            "How long the phone must sit still first.",
         ) { i -> SettingsStore.update { it.copy(launchDelaySec = delays[i]) } }
+        SwitchRow(
+            "Open on a wireless charger",
+            "Also opens when the phone lies face up on a flat wireless charging pad, not only when it stands on its side.",
+            s.openOnWirelessPad,
+        ) { v -> SettingsStore.update { it.copy(openOnWirelessPad = v) } }
         SwitchRow(
             "Open even when unlocked",
             "Normally StandBy opens only while the phone is locked or the screen is off.",

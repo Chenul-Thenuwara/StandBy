@@ -30,6 +30,8 @@ data class PostureState(
      * screen's usual ROTATION_90), -1 when it points right (ROTATION_270), 0 when not known.
      */
     val side: Int = 0,
+    /** Lying (or leaning back) with the screen facing up, as on a flat wireless charger. */
+    val faceUp: Boolean = false,
 )
 
 /**
@@ -116,6 +118,7 @@ object PostureMonitor : SensorEventListener {
                 gx < -3f -> -1
                 else -> current.side
             },
+            faceUp = gravity[2] > 7f,
         )
     }
 

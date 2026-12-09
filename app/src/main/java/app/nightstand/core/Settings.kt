@@ -66,6 +66,8 @@ data class StandbySettings(
     val launchWhenUnlocked: Boolean = false,
     val keepScreenOn: Boolean = true,
     val exitOnUnplug: Boolean = true,
+    /** Also open when the phone lies face up on a flat wireless charger (not only on its side). */
+    val openOnWirelessPad: Boolean = true,
     val exitOnPortrait: Boolean = true,
     // Display
     val nightMode: NightMode = NightMode.AUTO,
@@ -207,6 +209,7 @@ object SettingsStore {
             launchWhenUnlocked = p.getBoolean("launch_unlocked", d.launchWhenUnlocked),
             keepScreenOn = p.getBoolean("keep_screen_on", d.keepScreenOn),
             exitOnUnplug = p.getBoolean("exit_unplug", d.exitOnUnplug),
+            openOnWirelessPad = p.getBoolean("open_wireless_pad", d.openOnWirelessPad),
             exitOnPortrait = p.getBoolean("exit_portrait", d.exitOnPortrait),
             nightMode = p.enumOf("night_mode", d.nightMode),
             nightSensitivity = p.getInt("night_sensitivity", d.nightSensitivity),
@@ -254,6 +257,7 @@ object SettingsStore {
             putBoolean("launch_unlocked", s.launchWhenUnlocked)
             putBoolean("keep_screen_on", s.keepScreenOn)
             putBoolean("exit_unplug", s.exitOnUnplug)
+            putBoolean("open_wireless_pad", s.openOnWirelessPad)
             putBoolean("exit_portrait", s.exitOnPortrait)
             putString("night_mode", s.nightMode.name)
             putInt("night_sensitivity", s.nightSensitivity)

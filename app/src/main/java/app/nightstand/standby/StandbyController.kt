@@ -79,6 +79,7 @@ class StandbyController(
     private var brightSince = 0L
     private var seenLandscape = false
     private var wasCharging = false
+    private var wasWireless = false
     private var receiverRegistered = false
 
     private val filterPaint = Paint()
@@ -88,12 +89,16 @@ class StandbyController(
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             StandbyRuntime.updateBattery(intent)
-            if (StandbyRuntime.battery.value.plugged) {
+            val b = StandbyRuntime.battery.value
+            if (b.plugged) {
                 wasCharging = true
+                wasWireless = b.wireless
                 handler.removeCallbacks(checkUnplugged)
             } else if (wasCharging) {
                 handler.removeCallbacks(checkUnplugged)
-                handler.postDelayed(checkUnplugged, 1_500)
+                // Wireless chargers pause now and then (to cool down, or when the phone shifts a
+                // little), so give them longer before deciding the phone was taken off.
+                handler.postDelayed(checkUnplugged, if (wasWireless) 8_000 else 1_500)
             }
         }
     }
@@ -112,7 +117,10 @@ class StandbyController(
         receiverRegistered = true
         if (sticky != null) {
             StandbyRuntime.updateBattery(sticky)
-            if (StandbyRuntime.battery.value.plugged) wasCharging = true
+            if (StandbyRuntime.battery.value.plugged) {
+                wasCharging = true
+                wasWireless = StandbyRuntime.battery.value.wireless
+            }
         }
         NowPlayingRepository.attach(activity)
         app.nightstand.media.LyricsRepository.start(activity)
@@ -207,7 +215,10 @@ class StandbyController(
     // --- Leaving StandBy when the phone is picked up -------------------------------------------
 
     private fun onPosture(p: PostureState) {
+        // On its side, or lying face up on a wireless charger: either way, lifting it upright means
+        // it was picked up.
         if (p.posture == Posture.LANDSCAPE) seenLandscape = true
+        if (p.posture == Posture.FLAT && p.faceUp && StandbyRuntime.battery.value.wireless) seenLandscape = true
         if (!SettingsStore.current.exitOnPortrait || !seenLandscape) return
         if (p.posture == Posture.PORTRAIT && SystemClock.elapsedRealtime() - p.since > 1_200) {
             activity.finish()
