@@ -307,7 +307,7 @@ private fun WidgetContent(kind: WidgetKind, wc: WidgetContext) {
         WidgetKind.UP_NEXT -> UpNextWidget(wc)
         WidgetKind.WEATHER -> WeatherWidget(wc)
         WidgetKind.PHOTO -> PhotoWidget(wc)
-        WidgetKind.BATTERY -> BatteryWidget()
+        WidgetKind.BATTERY -> BatteryWidget(wc)
         WidgetKind.ALARM -> AlarmWidget(wc)
         WidgetKind.WORLD_CLOCK -> WorldClockWidget(wc)
         WidgetKind.DATE -> DateWidget(wc)
@@ -1028,7 +1028,7 @@ private fun HomeLaunchers(wc: WidgetContext, canConnect: Boolean) {
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun BatteryWidget() {
+private fun BatteryWidget(wc: WidgetContext) {
     val ctx = LocalContext.current
     val b by StandbyRuntime.battery.collectAsStateWithLifecycle()
     val green = Color(0xFF4ADE80)
@@ -1037,11 +1037,16 @@ private fun BatteryWidget() {
         b.percent in 0..20 -> Red
         else -> Color.White
     }
-    val remaining by produceState(-1L, b.percent, b.charging) {
-        value = try {
-            ctx.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
-        } catch (_: Throwable) {
-            -1L
+    // When it'll be full, by Android's own estimate (refreshed as the level changes, and every few minutes).
+    val fullAt by produceState(0L, b.percent, b.charging) {
+        while (true) {
+            val left = try {
+                ctx.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
+            } catch (_: Throwable) {
+                -1L
+            }
+            value = if (left > 0) System.currentTimeMillis() + left else 0L
+            kotlinx.coroutines.delay(5 * 60_000L)
         }
     }
     val status = when {
@@ -1073,8 +1078,10 @@ private fun BatteryWidget() {
         }
         Spacer(Modifier.height(12.dp))
         Text(status, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-        if (b.charging && !b.full && remaining > 0) {
-            Text("Full in about ${durationText(remaining)}", color = Dim, fontSize = 15.sp)
+        if (b.charging && !b.full && fullAt > 0) {
+            val at = java.time.Instant.ofEpochMilli(fullAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+            val time = at.format(java.time.format.DateTimeFormatter.ofPattern(if (wc.h24) "HH:mm" else "h:mm a"))
+            Text("Full by $time", color = Dim, fontSize = 15.sp)
         }
     }
 }

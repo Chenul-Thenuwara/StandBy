@@ -77,7 +77,11 @@ data class StandbySettings(
     /** For the last minutes before a Google Clock alarm, the screen lights up warm like a sunrise. */
     val sunriseWake: Boolean = true,
     val burnInProtection: Boolean = true,
+    /** At night, after a few untouched minutes, everything goes black but a small dim clock. */
+    val bedtimeMode: Boolean = false,
     val showNotifications: Boolean = true,
+    /** No notification pop-ups on StandBy while Do Not Disturb is on. */
+    val followDnd: Boolean = true,
     val notificationPreviews: Boolean = false,
     val timeFormat: TimeFormat = TimeFormat.SYSTEM,
     // Now playing
@@ -210,6 +214,8 @@ object SettingsStore {
             nightBrightness = p.getFloat("night_brightness", d.nightBrightness),
             sunriseWake = p.getBoolean("sunrise_wake", d.sunriseWake),
             burnInProtection = p.getBoolean("burn_in", d.burnInProtection),
+            bedtimeMode = p.getBoolean("bedtime_mode", d.bedtimeMode),
+            followDnd = p.getBoolean("follow_dnd", d.followDnd),
             showNotifications = p.getBoolean("show_notifications", d.showNotifications),
             notificationPreviews = p.getBoolean("notification_previews", d.notificationPreviews),
             timeFormat = p.enumOf("time_format", d.timeFormat),
@@ -254,6 +260,8 @@ object SettingsStore {
             putFloat("night_brightness", s.nightBrightness)
             putBoolean("sunrise_wake", s.sunriseWake)
             putBoolean("burn_in", s.burnInProtection)
+            putBoolean("bedtime_mode", s.bedtimeMode)
+            putBoolean("follow_dnd", s.followDnd)
             putBoolean("show_notifications", s.showNotifications)
             putBoolean("notification_previews", s.notificationPreviews)
             putString("time_format", s.timeFormat.name)

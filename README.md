@@ -103,17 +103,20 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
   - **Google Home** lights, plugs and fans. These need the setup in [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md).
   - **Tuya / Smart Life** devices, using your own free Tuya cloud keys. See [TUYA_SETUP.md](TUYA_SETUP.md).
   - **Hey Google**, which starts your voice assistant already listening.
-- **Photos**, **Battery**, **World Clock**, and **Date & Moon**.
+- **Battery** shows the charge, and while charging, when it'll be full ("Full by 6:40"), by Android's own estimate.
+- **Photos**, **World Clock**, and **Date & Moon**.
 
 ### Also included
 
 - **Night mode**: in a dark room everything turns dim red. It uses the light sensor, or a schedule, or stays on all the time.
+- **Bedtime mode** (off until you turn it on in **Settings → Display**): at night, after 2 minutes without a touch, the screen goes black except for a small, dim clock that moves now and then. The first tap brings everything back. It steps aside for a running timer and for the sunrise before an alarm.
 - **Alarms and timers**:
   - When an alarm rings, StandBy shows the time in huge digits with big **Snooze** and **Stop** buttons. When a timer runs out, it shows **Stop** and **+1 min**. These are the clock app's own buttons, so this works with Google Clock and other clock apps.
   - Night mode's red and dimming let go while it rings, so you can see what you're pressing.
   - **Sunrise before alarms**: for the 10 minutes before your alarm, a warm light rises from the bottom of the screen and slowly gets brighter, like the sun coming up. You can turn it off in **Settings → Display**.
   - StandBy never opens on top of the clock app's own alarm screen. Once the alarm stops and the phone is still docked, StandBy comes back.
-- **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on.
+  - **Running timers** show as a bar at the top with the time left, counting down, and the clock app's own **Pause** / **Resume**, **+1 min** and **Reset** buttons. With several timers, it shows the one that ends first. Tap the bar to open the clock app.
+- **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on. While **Do Not Disturb** is on they stay off StandBy (you can change this in **Settings → Display**).
 - **Calls**:
   - When a call comes in, StandBy shows the caller in big letters, with **Answer** and **Decline** buttons. This works for phone calls and for apps like WhatsApp, Telegram and Meet.
   - During a call, a bar at the top shows who you're talking to and for how long, with a **Hang up** button. Tap the bar to open the call app.
@@ -127,7 +130,7 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 
 ## Install
 
-Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page.
+Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page, or from the website, **[nightstand-six.vercel.app](https://nightstand-six.vercel.app)**.
 
 **Requirements:** Android 10 or newer. It was made and tested on a Redmi Note 13 Pro+ 5G (HyperOS), and works on other phones too.
 
