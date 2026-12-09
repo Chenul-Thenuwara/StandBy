@@ -987,7 +987,7 @@ private fun UpdatesCard(s: StandbySettings, state: AppUpdates.State) {
 }
 
 /** Nightstand's own website, with the download. */
-private const val WEBSITE_URL = "https://nightstand-six.vercel.app"
+private const val WEBSITE_URL = "https://nightstand.dev"
 
 
 @Composable

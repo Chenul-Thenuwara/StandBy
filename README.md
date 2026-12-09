@@ -131,7 +131,7 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 
 ## Install
 
-Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page, or from the website, **[nightstand-six.vercel.app](https://nightstand-six.vercel.app)**.
+Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page, or from the website, **[nightstand.dev](https://nightstand.dev)**.
 
 **Requirements:** Android 10 or newer. It was made and tested on a Redmi Note 13 Pro+ 5G (HyperOS), and works on other phones too.
 
