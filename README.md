@@ -125,13 +125,14 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
   - No phone permission is needed: Nightstand reads the call app's own notification, so it uses the same notification access as Now Playing.
 - **Made for OLED screens**: a pure black background, burn-in protection that moves everything a few pixels now and then, and a slow 30 Hz refresh while you're not touching the screen.
 - It always stays in landscape and keeps clear of the selfie camera, whichever way the phone is turned.
+- It also opens when the phone lies face up on a wireless charging pad. You can turn this off in **Settings → When to open**.
 - It closes when you unplug the phone or pick it up.
 - A quick-settings tile called **Nightstand**.
 - A plain black-and-white look for the app itself.
 
 ## Install
 
-Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page, or from the website, **[nightstand-six.vercel.app](https://nightstand-six.vercel.app)**.
+Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page, or from the website, **[nightstand.dev](https://nightstand.dev)**.
 
 **Requirements:** Android 10 or newer. It was made and tested on a Redmi Note 13 Pro+ 5G (HyperOS), and works on other phones too.
 
@@ -273,9 +274,9 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
    ```
 4. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
    ```powershell
-   git tag v1.25
+   git tag v1.26
    git push origin main --tags
-   gh release create v1.25 Nightstand.apk --title "Nightstand 1.25" --generate-notes
+   gh release create v1.26 Nightstand.apk --title "Nightstand 1.26" --generate-notes
    ```
    Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
 

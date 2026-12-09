@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 /**
  * Always-on (foreground) watcher. Opens StandBy like an iPhone does:
  *  - the phone is charging (cable or wireless),
- *  - it is standing on its side (landscape) and has stopped moving,
+ *  - it is standing on its side (landscape), or lying face up on a wireless charger, and has stopped moving,
  *  - and it is locked or the screen is off (so it never interrupts a landscape video).
  * It never opens over a call or a ringing alarm, and comes back once it has ended.
  */
@@ -150,7 +150,7 @@ class StandbyService : Service() {
 
         scope.launch {
             PostureMonitor.state.collect { st ->
-                if (st.posture == Posture.LANDSCAPE && lastPosture != Posture.LANDSCAPE && charging) arm(30_000)
+                if (st.posture != lastPosture && charging && docked(st)) arm(30_000)
                 lastPosture = st.posture
             }
         }
@@ -286,7 +286,7 @@ class StandbyService : Service() {
         if (now - AlarmFeed.endedAt < 2_000) return
 
         val p = PostureMonitor.state.value
-        if (p.posture != Posture.LANDSCAPE) return
+        if (!docked(p)) return
         if (now - p.lastSampleAt > 1_500) return
         val settle = (s.launchDelaySec * 1000L).coerceAtLeast(800L)
         if (now - p.since < settle) return
@@ -298,6 +298,16 @@ class StandbyService : Service() {
 
         armedUntil = 0
         launch("auto")
+    }
+
+    /**
+     * Placed the way StandBy wants: on its side, or face up on a flat wireless charger (where
+     * Android reports the charger as wireless, so a phone lying on a desk on a cable doesn't count).
+     */
+    private fun docked(p: app.nightstand.core.PostureState): Boolean = when (p.posture) {
+        Posture.LANDSCAPE -> true
+        Posture.FLAT -> p.faceUp && StandbyRuntime.battery.value.wireless && SettingsStore.current.openOnWirelessPad
+        else -> false
     }
 
     private fun launch(reason: String) {
@@ -350,7 +360,7 @@ class StandbyService : Service() {
         val notification = NotificationCompat.Builder(this, Notifications.CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_stat_standby)
             .setContentTitle("StandBy is ready")
-            .setContentText("Charge your phone on its side to show the clock")
+            .setContentText("Charge your phone on its side, or on a wireless charger, to show the clock")
             .setOngoing(true)
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_MIN)
