@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.graphics.drawable.toBitmap
+import app.nightstand.core.SettingsStore
 import app.nightstand.core.StandbyRuntime
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -52,6 +53,7 @@ object NotificationFeed {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.category in ignoredCategories) return
         if (AlarmFeed.isAftermath(sbn)) return
+        if (SettingsStore.current.followDnd && dndOn(ctx)) return
         val extras = n.extras
         if (extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return
         var override = NotificationListenerService.Ranking.VISIBILITY_NO_OVERRIDE
@@ -109,6 +111,12 @@ object NotificationFeed {
         _events.tryEmit(
             IncomingNotification(sbn.key, sbn.packageName, label, icon, title, text, n.contentIntent),
         )
+    }
+
+    /** True while Do Not Disturb (or a bedtime / focus mode that silences notifications) is on. */
+    private fun dndOn(ctx: Context): Boolean {
+        val filter = ctx.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: return false
+        return filter != NotificationManager.INTERRUPTION_FILTER_ALL && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
     private fun isLocked(ctx: Context): Boolean =

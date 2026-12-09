@@ -645,6 +645,13 @@ private fun DisplayCard(s: StandbySettings) {
             "For 10 minutes before your alarm, the screen slowly lights up warm, like the sun coming up.",
             s.sunriseWake,
         ) { v -> SettingsStore.update { it.copy(sunriseWake = v) } }
+        if (s.nightMode != NightMode.OFF) {
+            SwitchRow(
+                "Bedtime mode",
+                "At night, after 2 minutes without a touch, everything goes black except a small, dim clock. Tap to bring it all back.",
+                s.bedtimeMode,
+            ) { v -> SettingsStore.update { it.copy(bedtimeMode = v) } }
+        }
         SwitchRow("Prevent burn-in", "Moves everything a few pixels now and then.", s.burnInProtection) { v ->
             SettingsStore.update { it.copy(burnInProtection = v) }
         }
@@ -661,6 +668,9 @@ private fun DisplayCard(s: StandbySettings) {
                 s.notificationPreviews,
             ) { v ->
                 SettingsStore.update { it.copy(notificationPreviews = v) }
+            }
+            SwitchRow("Follow Do Not Disturb", "No pop-ups while Do Not Disturb is on.", s.followDnd) { v ->
+                SettingsStore.update { it.copy(followDnd = v) }
             }
         }
     }
@@ -854,6 +864,13 @@ private fun WeatherCard(
             SettingsStore.update { it.copy(fahrenheit = i == 1) }
             refresh()
         }
+        SwitchRow(
+            "Disaster alerts",
+            "Cyclones, earthquakes, tsunamis, floods, volcanoes and wildfires near you, from GDACS (UN and EU) and the " +
+                "tsunami warning centers. Nightstand downloads their worldwide lists and checks them on the phone, " +
+                "so your location isn't sent. Always follow your local authorities' warnings.",
+            s.disasterAlerts,
+        ) { v -> SettingsStore.update { it.copy(disasterAlerts = v) } }
         val w = weather
         Hint(
             if (w != null) "${w.place}: ${formatTemp(w.temperature)}, ${weatherLabel(w.code, w.isDay)}" else "No weather yet.",
@@ -963,8 +980,15 @@ private fun UpdatesCard(s: StandbySettings, state: AppUpdates.State) {
                 AppUpdates.State.Idle -> "Version ${AppUpdates.currentVersion(ctx)}"
             },
         ) { AppUpdates.check(ctx, force = true) }
+        ActionRow("Nightstand website", "Get the newest version, or send the link to a friend.") {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(WEBSITE_URL))) }
+        }
     }
 }
+
+/** Nightstand's own website, with the download. */
+private const val WEBSITE_URL = "https://nightstand-six.vercel.app"
+
 
 @Composable
 private fun AboutCard() {

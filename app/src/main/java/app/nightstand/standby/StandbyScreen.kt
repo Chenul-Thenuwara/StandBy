@@ -160,12 +160,18 @@ fun StandbyRoot(controller: StandbyController) {
 
             ChargingBadge(battery, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 14.dp))
 
+            // A running timer's countdown; notification banners slide in over it for a moment.
+            TimerLayer(controller)
+
             NotificationLayer(
                 previews = settings.notificationPreviews && !night,
                 enabled = settings.showNotifications,
                 onOpen = { n -> controller.openPendingIntent(n.contentIntent, n.packageName) },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
             )
+
+            // Bedtime mode: black but for a small clock, over everything but alarms and calls.
+            BedtimeLayer(controller, h24)
 
             // A ringing alarm or timer, then calls on top of everything.
             AlarmLayer(controller, h24)

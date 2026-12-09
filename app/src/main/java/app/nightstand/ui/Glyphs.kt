@@ -19,7 +19,7 @@ enum class GlyphType {
     PLAY, PAUSE, NEXT, PREVIOUS, BOLT, ALARM, NOTE, VOLUME_LOW, VOLUME_HIGH,
     CHEVRON_DOWN, LOCATION, CHECK, CALENDAR, PHOTO, MOON, CLOSE,
     LYRICS, HOME, MIC, BULB, PLUG, POWER, THERMOSTAT, FAN, LOCK, BLINDS, SPEAKER, TV,
-    PHONE, PHONE_DOWN,
+    PHONE, PHONE_DOWN, TIMER, WARNING,
 }
 
 /** Small icons drawn in code (24×24 grid), so the app ships no third-party artwork. */
@@ -80,6 +80,18 @@ fun DrawScope.drawGlyph(type: GlyphType, color: Color) {
             line(20.4f, 6.4f, 17.4f, 3.6f)
             line(7.2f, 20f, 6f, 21.6f)
             line(16.8f, 20f, 18f, 21.6f)
+        }
+        GlyphType.WARNING -> {
+            drawPath(poly(12f, 3f, 22f, 20.5f, 2f, 20.5f), color)
+            drawRoundRect(Color.Black.copy(alpha = 0.85f), pt(11f, 8.6f), Size(2f * s, 6.6f * s), CornerRadius(1f * s))
+            drawCircle(Color.Black.copy(alpha = 0.85f), 1.2f * s, pt(12f, 17.6f))
+        }
+        GlyphType.TIMER -> {
+            drawCircle(color, 7.6f * s, pt(12f, 13.4f), style = Stroke(2f * s))
+            line(12f, 13.4f, 12f, 9f)
+            line(9.6f, 2.8f, 14.4f, 2.8f)
+            line(12f, 2.8f, 12f, 5.4f)
+            line(18.2f, 6.2f, 19.6f, 4.8f)
         }
         GlyphType.NOTE -> {
             drawCircle(color, 3f * s, pt(8f, 17.5f))

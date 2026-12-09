@@ -77,7 +77,11 @@ data class StandbySettings(
     /** For the last minutes before a Google Clock alarm, the screen lights up warm like a sunrise. */
     val sunriseWake: Boolean = true,
     val burnInProtection: Boolean = true,
+    /** At night, after a few untouched minutes, everything goes black but a small dim clock. */
+    val bedtimeMode: Boolean = false,
     val showNotifications: Boolean = true,
+    /** No notification pop-ups on StandBy while Do Not Disturb is on. */
+    val followDnd: Boolean = true,
     val notificationPreviews: Boolean = false,
     val timeFormat: TimeFormat = TimeFormat.SYSTEM,
     // Now playing
@@ -111,6 +115,8 @@ data class StandbySettings(
     val photoIntervalSec: Int = 20,
     // Weather
     val weatherUseDeviceLocation: Boolean = true,
+    /** Official disaster alerts near you (GDACS, tsunami.gov) on the Weather widget. */
+    val disasterAlerts: Boolean = true,
     val weatherPlace: String = "",
     val weatherLat: Double = Double.NaN,
     val weatherLon: Double = Double.NaN,
@@ -210,6 +216,8 @@ object SettingsStore {
             nightBrightness = p.getFloat("night_brightness", d.nightBrightness),
             sunriseWake = p.getBoolean("sunrise_wake", d.sunriseWake),
             burnInProtection = p.getBoolean("burn_in", d.burnInProtection),
+            bedtimeMode = p.getBoolean("bedtime_mode", d.bedtimeMode),
+            followDnd = p.getBoolean("follow_dnd", d.followDnd),
             showNotifications = p.getBoolean("show_notifications", d.showNotifications),
             notificationPreviews = p.getBoolean("notification_previews", d.notificationPreviews),
             timeFormat = p.enumOf("time_format", d.timeFormat),
@@ -230,6 +238,7 @@ object SettingsStore {
             clockLooks = looks,
             photoIntervalSec = p.getInt("photo_interval", d.photoIntervalSec),
             weatherUseDeviceLocation = p.getBoolean("weather_device_location", d.weatherUseDeviceLocation),
+            disasterAlerts = p.getBoolean("disaster_alerts", d.disasterAlerts),
             weatherPlace = p.getString("weather_place", d.weatherPlace) ?: "",
             weatherLat = p.double("weather_lat"),
             weatherLon = p.double("weather_lon"),
@@ -254,6 +263,8 @@ object SettingsStore {
             putFloat("night_brightness", s.nightBrightness)
             putBoolean("sunrise_wake", s.sunriseWake)
             putBoolean("burn_in", s.burnInProtection)
+            putBoolean("bedtime_mode", s.bedtimeMode)
+            putBoolean("follow_dnd", s.followDnd)
             putBoolean("show_notifications", s.showNotifications)
             putBoolean("notification_previews", s.notificationPreviews)
             putString("time_format", s.timeFormat.name)
@@ -283,6 +294,7 @@ object SettingsStore {
             remove("photo_albums")
             putInt("photo_interval", s.photoIntervalSec)
             putBoolean("weather_device_location", s.weatherUseDeviceLocation)
+            putBoolean("disaster_alerts", s.disasterAlerts)
             putString("weather_place", s.weatherPlace)
             putLong("weather_lat", java.lang.Double.doubleToRawLongBits(s.weatherLat))
             putLong("weather_lon", java.lang.Double.doubleToRawLongBits(s.weatherLon))

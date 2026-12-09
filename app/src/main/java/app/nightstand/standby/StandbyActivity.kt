@@ -159,6 +159,7 @@ class StandbyActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         touchedUntil = SystemClock.elapsedRealtime() + 4_000
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && ::controller.isInitialized) controller.onTouch()
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             applyFrameRate()
             handler.removeCallbacks(backToSlow)

@@ -62,6 +62,13 @@ class StandbyController(
      */
     val sunrise = MutableStateFlow(0f)
 
+    /**
+     * Bedtime mode: at night, after [BEDTIME_AFTER_MS] without a touch, the screen goes black but
+     * for a small dim clock. A touch brings everything back.
+     */
+    val bedtime = MutableStateFlow(false)
+    private var lastTouch = SystemClock.elapsedRealtime()
+
     private val handler = Handler(Looper.getMainLooper())
     private val sensorManager = activity.getSystemService(SensorManager::class.java)
     private val lightSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LIGHT)
@@ -126,7 +133,20 @@ class StandbyController(
                 delay(30_000)
             }
         }
-        jobs += scope.launch { night.collect { refreshLook() } }
+        jobs += scope.launch {
+            night.collect {
+                refreshLook()
+                // Night has only just begun: give it the full wait before going black.
+                if (it) lastTouch = SystemClock.elapsedRealtime()
+                evaluateBedtime()
+            }
+        }
+        jobs += scope.launch {
+            while (true) {
+                evaluateBedtime()
+                delay(5_000)
+            }
+        }
         jobs += scope.launch {
             while (true) {
                 updateSunrise()
@@ -138,6 +158,7 @@ class StandbyController(
             AlarmFeed.alarm.collect {
                 updateSunrise()
                 refreshLook()
+                evaluateBedtime()
             }
         }
         // Full-screen player in the daytime: keep 60 Hz for smooth lyrics. Otherwise the panel slows down.
@@ -148,6 +169,7 @@ class StandbyController(
         jobs += scope.launch {
             while (true) {
                 WeatherRepository.refreshIfStale(activity)
+                WeatherRepository.state.value?.let { app.nightstand.data.AlertRepository.refreshIfStale(it.lat, it.lon) }
                 delay(15 * 60_000L)
             }
         }
@@ -256,6 +278,21 @@ class StandbyController(
             }
         }
         if (night.value != on) night.value = on
+    }
+
+    // --- Bedtime mode ---------------------------------------------------------------------------
+
+    /** Any touch on StandBy: wakes it from bedtime and starts the wait over. */
+    fun onTouch() {
+        lastTouch = SystemClock.elapsedRealtime()
+        if (bedtime.value) bedtime.value = false
+    }
+
+    private fun evaluateBedtime() {
+        val on = SettingsStore.current.bedtimeMode && night.value &&
+            AlarmFeed.alarm.value == null && sunrise.value <= 0f &&
+            SystemClock.elapsedRealtime() - lastTouch >= BEDTIME_AFTER_MS
+        if (bedtime.value != on) bedtime.value = on
     }
 
     // --- Sunrise wake ---------------------------------------------------------------------------
@@ -465,5 +502,8 @@ class StandbyController(
 
         /** Screen brightness the sunrise ends at, and while an alarm rings at night. */
         const val WAKE_BRIGHTNESS = 0.6f
+
+        /** How long StandBy waits, untouched at night, before bedtime mode turns it black. */
+        const val BEDTIME_AFTER_MS = 2 * 60_000L
     }
 }

@@ -6,11 +6,12 @@ import app.nightstand.media.AlarmFeed
 import app.nightstand.media.CallFeed
 import app.nightstand.media.NotificationFeed
 import app.nightstand.media.NowPlayingRepository
+import app.nightstand.media.TimerFeed
 
 /**
  * Android only lets an app read other apps' music sessions (Apple Music, Spotify...) if the user
  * grants it "notification access". This service is that access point; it also feeds incoming
- * notifications, calls and ringing alarms to the StandBy screen.
+ * notifications, calls, ringing alarms and running timers to the StandBy screen.
  */
 class MediaListenerService : NotificationListenerService() {
 
@@ -29,6 +30,7 @@ class MediaListenerService : NotificationListenerService() {
         runCatching { activeNotifications }.getOrNull()?.forEach {
             CallFeed.onPosted(this, it)
             AlarmFeed.onPosted(this, it)
+            TimerFeed.onPosted(this, it)
         }
     }
 
@@ -41,6 +43,7 @@ class MediaListenerService : NotificationListenerService() {
         if (sbn == null) return
         CallFeed.onPosted(this, sbn)
         AlarmFeed.onPosted(this, sbn)
+        TimerFeed.onPosted(this, sbn)
         NotificationFeed.onPosted(this, sbn, rankingMap)
     }
 
@@ -48,5 +51,6 @@ class MediaListenerService : NotificationListenerService() {
         if (sbn == null) return
         CallFeed.onRemoved(sbn)
         AlarmFeed.onRemoved(sbn)
+        TimerFeed.onRemoved(sbn)
     }
 }

@@ -98,22 +98,26 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 
 - **Calendar** and **Up Next** show your Google Calendar events. Tap an event to open it.
 - **Alarm** shows your next Google Clock alarm. It skips calendar reminders and other clock apps' alarms, such as Xiaomi Clock's Bedtime. Android shares only one "next alarm", so while a calendar reminder is ahead of yours the widget says so, and shows your alarm again once the reminder has passed.
-- **Weather** shows the current weather and the forecast from [Open-Meteo](https://open-meteo.com). It needs no account and no API key.
+- **Weather** shows the current weather and the forecast from [Open-Meteo](https://open-meteo.com). It needs no account and no API key. The card is a moving picture of the sky: sun, moon and stars, drifting clouds, fog, drizzle, rain, freezing rain, snow, hail and thunderstorms. At night it holds still.
+- **Disaster alerts**: when there's a cyclone, earthquake, tsunami warning, flood, volcano or wildfire near you, the Weather card says so and shows it. Alerts come from [GDACS](https://www.gdacs.org) (UN and European Commission) and the [tsunami warning centers](https://www.tsunami.gov). The forecast adds hurricane-force wind, gales, blizzards, heavy rain with flood and landslide risk, extreme heat and extreme cold. Nightstand downloads the worldwide lists and checks them on the phone, so your location isn't sent. You can turn this off. Always follow your local authorities' warnings.
 - **Home** shows switches for your smart-home devices:
   - **Google Home** lights, plugs and fans. These need the setup in [GOOGLE_HOME_SETUP.md](GOOGLE_HOME_SETUP.md).
   - **Tuya / Smart Life** devices, using your own free Tuya cloud keys. See [TUYA_SETUP.md](TUYA_SETUP.md).
   - **Hey Google**, which starts your voice assistant already listening.
-- **Photos**, **Battery**, **World Clock**, and **Date & Moon**.
+- **Battery** shows the charge, and while charging, when it'll be full ("Full by 6:40"). It uses Android's estimate when that makes sense, and otherwise works it out from how fast the battery is charging.
+- **Photos**, **World Clock**, and **Date & Moon**.
 
 ### Also included
 
 - **Night mode**: in a dark room everything turns dim red. It uses the light sensor, or a schedule, or stays on all the time.
+- **Bedtime mode** (off until you turn it on in **Settings → Display**): at night, after 2 minutes without a touch, the screen goes black except for a small, dim clock that moves now and then. The first tap brings everything back. It steps aside for a running timer and for the sunrise before an alarm.
 - **Alarms and timers**:
   - When an alarm rings, StandBy shows the time in huge digits with big **Snooze** and **Stop** buttons. When a timer runs out, it shows **Stop** and **+1 min**. These are the clock app's own buttons, so this works with Google Clock and other clock apps.
   - Night mode's red and dimming let go while it rings, so you can see what you're pressing.
   - **Sunrise before alarms**: for the 10 minutes before your alarm, a warm light rises from the bottom of the screen and slowly gets brighter, like the sun coming up. You can turn it off in **Settings → Display**.
   - StandBy never opens on top of the clock app's own alarm screen. Once the alarm stops and the phone is still docked, StandBy comes back.
-- **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on.
+  - **Running timers** show as a bar at the top with the time left, counting down, and the clock app's own **Pause** / **Resume**, **+1 min** and **Reset** buttons. With several timers, it shows the one that ends first. Tap the bar to open the clock app.
+- **Notifications** slide in at the top. They follow your lock-screen privacy settings, and message text stays hidden unless you turn it on. While **Do Not Disturb** is on they stay off StandBy (you can change this in **Settings → Display**).
 - **Calls**:
   - When a call comes in, StandBy shows the caller in big letters, with **Answer** and **Decline** buttons. This works for phone calls and for apps like WhatsApp, Telegram and Meet.
   - During a call, a bar at the top shows who you're talking to and for how long, with a **Hang up** button. Tap the bar to open the call app.
@@ -127,7 +131,7 @@ Digital, Float and Solar come in **13 fonts**: Classic, Thin, Heavy, Serif, Tall
 
 ## Install
 
-Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page.
+Nightstand isn't on the Play Store. You install the APK file from this project's GitHub **Releases** page, or from the website, **[nightstand-six.vercel.app](https://nightstand-six.vercel.app)**.
 
 **Requirements:** Android 10 or newer. It was made and tested on a Redmi Note 13 Pro+ 5G (HyperOS), and works on other phones too.
 
@@ -269,9 +273,9 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
    ```
 4. Commit, then tag and publish with the [GitHub CLI](https://cli.github.com):
    ```powershell
-   git tag v1.24
+   git tag v1.25
    git push origin main --tags
-   gh release create v1.24 Nightstand.apk --title "Nightstand 1.24" --generate-notes
+   gh release create v1.25 Nightstand.apk --title "Nightstand 1.25" --generate-notes
    ```
    Or, on GitHub, go to **Releases → Draft a new release**, pick the tag, and drag `Nightstand.apk` into the assets box.
 
@@ -282,6 +286,7 @@ Releases are how people get the app, so each one carries a signed `Nightstand.ap
 - There are no ads, no analytics and no account.
 - Nothing leaves the phone except:
   - the **weather** lookup. It uses only your approximate location, or the city you pick.
+  - the **disaster alerts** check, which downloads the worldwide GDACS and tsunami warning lists (you can turn it off). Your location isn't sent.
   - the **lyrics** lookup. It sends only the song's name, artist, album and length, and each song is looked up once.
   - the **Google Home** and **Tuya** connections, if you turn them on.
   - the **update check**, which asks GitHub for this project's latest release (you can turn it off). Updates are downloaded from GitHub only.
@@ -300,4 +305,4 @@ Third-party parts keep their own licences:
 - **Clock fonts** from [Google Fonts](https://fonts.google.com), under the SIL Open Font License 1.1: DM Serif Display, Bebas Neue, Comfortaa, Poiret One, Righteous, Orbitron, Big Shoulders Stencil, Pacifico, Space Mono and VT323. Their licence texts are in [`app/src/main/assets/licenses/fonts`](app/src/main/assets/licenses/fonts). Classic, Thin and Heavy use the phone's own font.
 - **World clock globe**: NASA's Blue Marble and Black Marble images, and [Natural Earth](https://www.naturalearthdata.com) country borders. These are all in the public domain.
 - **Google Home APIs SDK** (`home-sdk/`) by Google, under Google's own terms. It isn't covered by the MIT licence.
-- **Data services**: weather by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), and lyrics by [LRCLIB](https://lrclib.net).
+- **Data services**: weather by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), disaster alerts by [GDACS](https://www.gdacs.org) and the [U.S. Tsunami Warning System](https://www.tsunami.gov), and lyrics by [LRCLIB](https://lrclib.net).

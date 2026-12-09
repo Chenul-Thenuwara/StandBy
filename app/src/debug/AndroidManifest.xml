@@ -11,5 +11,11 @@
         <receiver
             android:name="app.nightstand.debug.FakeSolarReceiver"
             android:exported="true" />
+        <!-- Every Weather card scene side by side, eight at a time (extra "page": 0, 1, 2). -->
+        <activity
+            android:name="app.nightstand.debug.SceneGalleryActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
 </manifest>
