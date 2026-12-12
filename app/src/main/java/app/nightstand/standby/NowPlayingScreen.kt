@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.SystemClock
@@ -181,7 +183,7 @@ fun NowPlayingScreen(controller: StandbyController, h24: Boolean, night: Boolean
                 header()
                 Column {
                     Text(
-                        np.title.ifBlank { "Not playing" },
+                        np.title.ifBlank { T("Not playing") },
                         color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 38.sp,
                     )
@@ -294,7 +296,7 @@ private fun LyricsLayout(np: NowPlaying, lyrics: LyricsState.Ready, header: @Com
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                np.title.ifBlank { "Not playing" },
+                np.title.ifBlank { T("Not playing") },
                 color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -385,7 +387,7 @@ private fun LyricsText(np: NowPlaying, lyrics: LyricsState.Ready, modifier: Modi
         ) {
             if (!lyrics.synced) {
                 item {
-                    Text("These lyrics aren't timed to the song.", color = Dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 14.dp))
+                    Text(T("These lyrics aren't timed to the song."), color = Dim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 14.dp))
                 }
             }
             itemsIndexed(lyrics.lines) { i, line ->
@@ -408,7 +410,7 @@ private fun LyricsText(np: NowPlaying, lyrics: LyricsState.Ready, modifier: Modi
                 )
             }
             item {
-                Text("Lyrics from LRCLIB", color = Color.White.copy(alpha = 0.3f), fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+                Text(T("Lyrics from LRCLIB"), color = Color.White.copy(alpha = 0.3f), fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
             }
         }
     }

@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.app.PendingIntent

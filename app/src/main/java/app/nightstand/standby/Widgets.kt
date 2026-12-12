@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import android.app.AlarmManager
 import android.content.Context
 import android.database.ContentObserver
@@ -261,8 +263,8 @@ private fun SmartStack(
             LaunchedEffect(Unit) { onShowing(null) }
             CenterMessage(
                 icon = { Glyph(GlyphType.CALENDAR, Modifier.size(44.dp), Faint) },
-                title = "Empty stack",
-                body = "Tap to add widgets.",
+                title = T("Empty stack"),
+                body = T("Tap to add widgets."),
                 onClick = onEdit,
             )
         } else {
@@ -359,7 +361,8 @@ internal fun rememberPhoto(uri: Uri?, maxDim: Int): State<ImageBitmap?> {
     }
 }
 
-internal fun durationText(ms: Long): String {
+/** "30 min", "2 hr", "1 hr 5 min" — English, so callers can translate a longer key as one string. */
+internal fun durationTextEn(ms: Long): String {
     val totalMin = ((ms + 59_999) / 60_000).coerceAtLeast(0)
     val h = totalMin / 60
     val m = totalMin % 60
@@ -370,21 +373,25 @@ internal fun durationText(ms: Long): String {
     }
 }
 
-private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
+internal fun durationText(ms: Long): String = T(durationTextEn(ms))
+
+private fun dayLabelEn(date: LocalDate, today: LocalDate): String = when (date) {
     today -> "Today"
     today.plusDays(1) -> "Tomorrow"
     today.minusDays(1) -> "Yesterday"
     else -> date.format(pattern("EEEE"))
 }
 
+private fun dayLabel(date: LocalDate, today: LocalDate): String = T(dayLabelEn(date, today))
+
 private fun appLabel(ctx: Context, pkg: String): String = try {
     val pm = ctx.packageManager
     pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
 } catch (_: Exception) {
     when (pkg) {
-        APPLE_MUSIC_PACKAGE -> "Apple Music"
-        app.nightstand.core.SPOTIFY_PACKAGE -> "Spotify"
-        else -> "your music app"
+        APPLE_MUSIC_PACKAGE -> T("Apple Music")
+        app.nightstand.core.SPOTIFY_PACKAGE -> T("Spotify")
+        else -> T("your music app")
     }
 }
 
@@ -425,8 +432,8 @@ private fun MusicWidget(wc: WidgetContext) {
         val name = remember(pkg) { appLabel(ctx, pkg) }
         CenterMessage(
             icon = { Glyph(GlyphType.NOTE, Modifier.size(54.dp), Color(0xFFFF5A6E)) },
-            title = if (available) "Nothing playing" else "Music needs access",
-            body = if (available) "Tap to open $name." else "Turn on notification access in Nightstand.",
+            title = if (available) T("Nothing playing") else T("Music needs access"),
+            body = if (available) T("Tap to open $name.") else T("Turn on notification access in Nightstand."),
             onClick = {
                 if (available) wc.controller.openPendingIntent(null, pkg) else wc.controller.openSettings()
             },
@@ -472,7 +479,7 @@ private fun MusicWidget(wc: WidgetContext) {
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 14.dp),
         ) {
             Text(
-                np.title.ifBlank { "Not playing" },
+                np.title.ifBlank { T("Not playing") },
                 color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = androidx.compose.ui.text.TextStyle(shadow = shadow),
@@ -560,15 +567,15 @@ private fun CalendarWidget(wc: WidgetContext) {
             Text(today.dayOfMonth.toString(), color = Color.White, fontSize = 92.sp, fontWeight = FontWeight.Light, lineHeight = 96.sp)
             Spacer(Modifier.weight(1f))
             when {
-                !wc.agenda.permitted -> Text("Calendar access is off", color = Dim, fontSize = 15.sp)
+                !wc.agenda.permitted -> Text(T("Calendar access is off"), color = Dim, fontSize = 15.sp)
                 next != null -> {
                     Text(
-                        next.title.ifBlank { "(No title)" }, color = Color.White, fontSize = 17.sp,
+                        next.title.ifBlank { T("(No title)") }, color = Color.White, fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Text(eventWhen(next, nowMs, wc.h24), color = Dim, fontSize = 14.sp, maxLines = 1)
                 }
-                wc.agenda.loaded -> Text("No more events today", color = Dim, fontSize = 15.sp)
+                wc.agenda.loaded -> Text(T("No more events today"), color = Dim, fontSize = 15.sp)
             }
         }
         Spacer(Modifier.width(18.dp))
@@ -623,11 +630,11 @@ private fun eventWhen(e: CalEvent, nowMs: Long, h24: Boolean): String {
     val end = Instant.ofEpochMilli(e.end).atZone(zone)
     val today = LocalDate.now(zone)
     val day = if (start.toLocalDate() == today) null else dayLabel(start.toLocalDate(), today)
-    if (e.allDay) return listOfNotNull(day ?: "Today", "All day").joinToString(" · ")
-    val range = "${formatTimeOfDay(start, h24)} – ${formatTimeOfDay(end, h24)}"
+    if (e.allDay) return listOfNotNull(day ?: T("Today"), T("All day")).joinToString(" · ")
+    val range = T("${formatTimeOfDay(start, h24)} – ${formatTimeOfDay(end, h24)}")
     val rel = when {
-        e.begin <= nowMs -> "Now"
-        e.begin - nowMs < 60 * 60_000L -> "in ${(e.begin - nowMs + 59_999) / 60_000} min"
+        e.begin <= nowMs -> T("Now")
+        e.begin - nowMs < 60 * 60_000L -> T("in ${(e.begin - nowMs + 59_999) / 60_000} min")
         else -> null
     }
     return listOfNotNull(day, range, rel).joinToString(" · ")
@@ -647,14 +654,14 @@ private fun UpNextWidget(wc: WidgetContext) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(GlyphType.CALENDAR, Modifier.size(22.dp), Red)
             Spacer(Modifier.width(8.dp))
-            Text("UP NEXT", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(T("UP NEXT"), color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Spacer(Modifier.height(16.dp))
         when {
             !wc.agenda.permitted -> {
-                Text("Calendar is off", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                Text(T("Calendar is off"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Allow calendar access in Nightstand to see your events here.",
+                    T("Allow calendar access in Nightstand to see your events here."),
                     color = Dim, fontSize = 16.sp,
                     modifier = Modifier.noRippleClickable { wc.controller.openSettings() },
                 )
@@ -670,9 +677,9 @@ private fun UpNextWidget(wc: WidgetContext) {
                         ) {
                             Glyph(GlyphType.CHECK, Modifier.size(44.dp), Color(0xFF4ADE80))
                             Spacer(Modifier.height(14.dp))
-                            Text("No upcoming events", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            Text(T("No upcoming events"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
-                            Text("The next three days are clear.", color = Dim, fontSize = 16.sp)
+                            Text(T("The next three days are clear."), color = Dim, fontSize = 16.sp)
                         }
                     }
                 } else {
@@ -698,7 +705,7 @@ private fun EventRow(e: CalEvent, nowMs: Long, h24: Boolean, large: Boolean, mod
         Spacer(Modifier.width(12.dp))
         Column {
             Text(
-                e.title.ifBlank { "(No title)" },
+                e.title.ifBlank { T("(No title)") },
                 color = Color.White,
                 fontSize = if (large) 24.sp else 18.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -740,8 +747,8 @@ private fun WeatherWidget(wc: WidgetContext) {
     if (w == null) {
         CenterMessage(
             icon = { WeatherGlyph(2, true, Modifier.size(64.dp)) },
-            title = "Weather",
-            body = "Turn on location, or pick a city, in Nightstand settings.",
+            title = T("Weather"),
+            body = T("Turn on location, or pick a city, in Nightstand settings."),
             onClick = { wc.controller.openSettings() },
         )
         return
@@ -756,7 +763,7 @@ private fun WeatherWidget(wc: WidgetContext) {
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    w.place.ifBlank { "Weather" }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
+                    T(w.place.ifBlank { "Weather" }), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
                 if (wc.settings.weatherUseDeviceLocation) {
@@ -771,7 +778,7 @@ private fun WeatherWidget(wc: WidgetContext) {
             }
             Text(weatherLabel(w.code, w.isDay), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             Text(
-                "H:${formatTemp(w.high)}  L:${formatTemp(w.low)}",
+                T("H:${formatTemp(w.high)}  L:${formatTemp(w.low)}"),
                 color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp,
             )
             if (alert != null) {
@@ -780,7 +787,7 @@ private fun WeatherWidget(wc: WidgetContext) {
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                HourCell("Now", w.code, w.isDay, w.temperature)
+                HourCell(T("Now"), w.code, w.isDay, w.temperature)
                 w.hourly.take(5).forEach { h -> HourCell(hourLabel(h.hour, wc.h24), h.code, h.isDay, h.temp) }
             }
         }
@@ -839,8 +846,8 @@ private fun PhotoWidget(wc: WidgetContext) {
     if (list != null && list.isEmpty()) {
         CenterMessage(
             icon = { Glyph(GlyphType.PHOTO, Modifier.size(52.dp), Faint) },
-            title = "No photos",
-            body = "Choose the photos to show in Nightstand settings.",
+            title = T("No photos"),
+            body = T("Choose the photos to show in Nightstand settings."),
             onClick = { wc.controller.openSettings() },
         )
         return
@@ -878,9 +885,9 @@ private fun HomeSwitches(wc: WidgetContext, tiles: List<HomeTile>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(GlyphType.HOME, Modifier.size(22.dp), HomeBlue)
             Spacer(Modifier.width(8.dp))
-            Text("HOME", color = HomeBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(T("HOME"), color = HomeBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
-            if (voiceMissing) Text("No assistant", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+            if (voiceMissing) Text(T("No assistant"), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
             // Hey Google, for everything that isn't a switch.
             Box(
                 Modifier
@@ -944,10 +951,10 @@ private fun DeviceSwitch(wc: WidgetContext, t: HomeTile, modifier: Modifier) {
         )
         Text(
             when {
-                !t.online -> "Offline"
+                !t.online -> T("Offline")
                 t.on == null -> "—"
-                on -> "On"
-                else -> "Off"
+                on -> T("On")
+                else -> T("Off")
             },
             color = if (on) Color(0xFF55555C) else Dim, fontSize = 13.sp, maxLines = 1,
         )
@@ -967,8 +974,8 @@ private fun AllDevicesTile(wc: WidgetContext, modifier: Modifier) {
             Glyph(GlyphType.HOME, Modifier.fillMaxSize(), HomeBlue)
         }
         Spacer(Modifier.weight(1f))
-        Text("All devices", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-        Text("Google Home", color = Dim, fontSize = 13.sp, maxLines = 1)
+        Text(T("All devices"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+        Text(T("Google Home"), color = Dim, fontSize = 13.sp, maxLines = 1)
     }
 }
 
@@ -981,11 +988,11 @@ private fun HomeLaunchers(wc: WidgetContext, canConnect: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(GlyphType.HOME, Modifier.size(22.dp), HomeBlue)
             Spacer(Modifier.width(8.dp))
-            Text("HOME", color = HomeBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(T("HOME"), color = HomeBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             if (canConnect) {
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "Add switches",
+                    T("Add switches"),
                     color = HomeBlue, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -1025,9 +1032,9 @@ private fun HomeLaunchers(wc: WidgetContext, canConnect: Boolean) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text("Devices", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(T("Devices"), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (hasApp) "Open Google Home" else "Get Google Home",
+                    if (hasApp) T("Open Google Home") else T("Get Google Home"),
                     color = Dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1045,9 +1052,9 @@ private fun HomeLaunchers(wc: WidgetContext, canConnect: Boolean) {
                     Glyph(GlyphType.MIC, Modifier.fillMaxSize(), Color(0xFF2B3D66))
                 }
                 Spacer(Modifier.weight(1f))
-                Text("Hey Google", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(T("Hey Google"), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (voiceMissing) "No voice assistant found" else "“Turn off the lights”",
+                    if (voiceMissing) T("No voice assistant found") else T("“Turn off the lights”"),
                     color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1077,11 +1084,11 @@ private fun BatteryWidget(wc: WidgetContext) {
         }
     }
     val status = when {
-        b.plugged && b.full -> "Fully charged"
-        b.charging && b.wireless -> "Charging wirelessly"
-        b.charging -> "Charging"
-        b.plugged -> "Plugged in"
-        else -> "On battery"
+        b.plugged && b.full -> T("Fully charged")
+        b.charging && b.wireless -> T("Charging wirelessly")
+        b.charging -> T("Charging")
+        b.plugged -> T("Plugged in")
+        else -> T("On battery")
     }
     val fraction = b.percent.coerceIn(0, 100) / 100f
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1098,7 +1105,7 @@ private fun BatteryWidget(wc: WidgetContext) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (b.plugged) Glyph(GlyphType.BOLT, Modifier.size(30.dp), color)
                 Text(
-                    if (b.percent >= 0) "${b.percent}%" else "—",
+                    if (b.percent >= 0) T("${b.percent}%") else "—",
                     color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -1106,9 +1113,8 @@ private fun BatteryWidget(wc: WidgetContext) {
         Spacer(Modifier.height(12.dp))
         Text(status, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         if (b.charging && !b.full && fullAt > 0) {
-            val at = java.time.Instant.ofEpochMilli(fullAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-            val time = at.format(java.time.format.DateTimeFormatter.ofPattern(if (wc.h24) "HH:mm" else "h:mm a"))
-            Text("Full by $time", color = Dim, fontSize = 15.sp)
+            val time = formatTimeOfDay(fullAt, wc.h24)
+            Text(T("Full by $time"), color = Dim, fontSize = 15.sp)
         }
     }
 }
@@ -1140,7 +1146,7 @@ private fun AlarmWidget(wc: WidgetContext) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(GlyphType.ALARM, Modifier.size(22.dp), Orange)
             Spacer(Modifier.width(8.dp))
-            Text("ALARM", color = Orange, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(T("ALARM"), color = Orange, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Spacer(Modifier.weight(1f))
         val t = alarm
@@ -1152,21 +1158,20 @@ private fun AlarmWidget(wc: WidgetContext) {
         if (t == null && hidden != null) {
             val hz = Instant.ofEpochMilli(hidden.time).atZone(now.zone)
             val what = if (hidden.pkg?.contains("calendar", ignoreCase = true) == true) {
-                "a Calendar reminder"
+                T("a Calendar reminder")
             } else {
-                GoogleApps.appName(ctx, hidden.pkg)?.let { "an alarm from $it" } ?: "another app's alarm"
+                GoogleApps.appName(ctx, hidden.pkg)?.let { T("an alarm from $it") } ?: T("another app's alarm")
             }
             val at = formatClock(hz, wc.h24) + if (wc.h24) "" else " " + amPm(hz.hour)
-            Text("Alarm hidden", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
+            Text(T("Alarm hidden"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "${what.replaceFirstChar { it.uppercase() }} at $at is ahead of your Google Clock alarm. " +
-                    "Android shares only the first one, so yours shows here after that.",
+                T("${what.replaceFirstChar { it.uppercase() }} at $at is ahead of your Google Clock alarm. Android shares only the first one, so yours shows here after that."),
                 color = Dim, fontSize = 17.sp,
             )
         } else if (t == null) {
-            Text("No alarm", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
+            Text(T("No alarm"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                if (hasGoogleClock) "Tap to set one in Google Clock." else "Tap to set one in your Clock app.",
+                if (hasGoogleClock) T("Tap to set one in Google Clock.") else T("Tap to set one in your Clock app."),
                 color = Dim, fontSize = 17.sp,
             )
         } else {
@@ -1183,7 +1188,7 @@ private fun AlarmWidget(wc: WidgetContext) {
             }
             val nowMs = now.toInstant().toEpochMilli()
             Text(
-                "${dayLabel(z.toLocalDate(), now.toLocalDate())} · in ${durationText(t - nowMs)}",
+                T("${dayLabelEn(z.toLocalDate(), now.toLocalDate())} · in ${durationTextEn(t - nowMs)}"),
                 color = Dim, fontSize = 18.sp,
             )
             if (setBy != null) Text(setBy, color = Faint, fontSize = 15.sp, maxLines = 1)
@@ -1203,8 +1208,8 @@ private fun WorldClockWidget(wc: WidgetContext) {
     if (cities.isEmpty()) {
         CenterMessage(
             icon = { Glyph(GlyphType.LOCATION, Modifier.size(44.dp), Faint) },
-            title = "World Clock",
-            body = "Add cities in Nightstand settings.",
+            title = T("World Clock"),
+            body = T("Add cities in Nightstand settings."),
             onClick = { wc.controller.openSettings() },
         )
         return
@@ -1235,7 +1240,7 @@ private fun CityClock(city: City, now: ZonedDateTime, modifier: Modifier) {
             minorTicks = if (day) Color(0xFFB0B0B8) else Color(0xFF55555C),
         )
         Spacer(Modifier.height(4.dp))
-        Text(city.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(city.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(relativeDayOffset(now, t), color = Dim, fontSize = 12.sp, maxLines = 1)
     }
 }
@@ -1263,17 +1268,17 @@ private fun DateWidget(wc: WidgetContext) {
             Text(now.format(pattern("MMMM yyyy")), color = Dim, fontSize = 18.sp)
             Spacer(Modifier.height(16.dp))
             times.sunrise?.let {
-                Text("↑  Sunrise ${formatTimeOfDay(it, wc.h24)}", color = Color(0xFFFFC94D), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(T("↑  Sunrise ${formatTimeOfDay(it, wc.h24)}"), color = Color(0xFFFFC94D), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
             times.sunset?.let {
-                Text("↓  Sunset ${formatTimeOfDay(it, wc.h24)}", color = Color(0xFFFF9F6B), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(T("↓  Sunset ${formatTimeOfDay(it, wc.h24)}"), color = Color(0xFFFF9F6B), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             MoonDrawing(phase, Modifier.size(124.dp))
             Spacer(Modifier.height(10.dp))
             Text(Sun.moonPhaseName(phase), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text("$lit% lit", color = Dim, fontSize = 14.sp)
+            Text(T("$lit% lit"), color = Dim, fontSize = 14.sp)
         }
     }
 }
@@ -1336,7 +1341,7 @@ private fun StackEditorOverlay(side: StackSide, settings: StandbySettings, contr
                     color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
-                Text("Smart Rotate", color = Dim, fontSize = 15.sp)
+                Text(T("Smart Rotate"), color = Dim, fontSize = 15.sp)
                 Spacer(Modifier.width(8.dp))
                 NsSwitch(
                     checked = settings.smartRotate,
@@ -1344,7 +1349,7 @@ private fun StackEditorOverlay(side: StackSide, settings: StandbySettings, contr
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Done", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    T("Done"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.noRippleClickable(onDone).padding(8.dp),
                 )
             }
@@ -1357,7 +1362,7 @@ private fun StackEditorOverlay(side: StackSide, settings: StandbySettings, contr
                 modifier = Modifier.weight(1f),
             )
             Text(
-                "More settings…",
+                T("More settings…"),
                 color = Color.White,
                 fontSize = 16.sp,
                 modifier = Modifier

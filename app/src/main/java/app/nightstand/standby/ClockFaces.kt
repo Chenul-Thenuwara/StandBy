@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import android.app.AlarmManager
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
@@ -112,6 +114,7 @@ import app.nightstand.ui.accentFor
 import app.nightstand.ui.amPm
 import app.nightstand.ui.floatPaletteFor
 import app.nightstand.ui.formatClock
+import app.nightstand.ui.formatClockAmPm
 import app.nightstand.ui.formatTemp
 import app.nightstand.ui.formatTimeOfDay
 import app.nightstand.ui.noRippleClickable
@@ -231,7 +234,7 @@ private fun ColorEditOverlay(face: ClockFace, settings: StandbySettings, onDone:
             .padding(BurnInBleed),
     ) {
         Text(
-            "${face.label} clock",
+            T("${face.labelEn} clock"),
             color = Color.White,
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
@@ -288,7 +291,7 @@ private fun EditBar(
             Spacer(Modifier.width(4.dp))
         }
         when (face) {
-            ClockFace.SOLAR -> Text("The sky follows the sun. Pick a font above.", color = Dim, fontSize = 16.sp)
+            ClockFace.SOLAR -> Text(T("The sky follows the sun. Pick a font above."), color = Dim, fontSize = 16.sp)
             ClockFace.FLOAT -> FloatPalettes.forEachIndexed { i, pal ->
                 Swatch(Brush.linearGradient(pal), i == selected) { onSelect(i) }
             }
@@ -298,7 +301,7 @@ private fun EditBar(
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            "Done",
+            T("Done"),
             color = Color.White,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
@@ -510,7 +513,7 @@ fun WorldFace(accent: Color, h24: Boolean, settings: StandbySettings) {
     ) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             Text(
-                (weather?.place?.takeIf { it.isNotBlank() } ?: "Local time").uppercase(),
+                (weather?.place?.takeIf { it.isNotBlank() }?.let { T(it) } ?: T("Local time")).uppercase(),
                 color = accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -550,11 +553,11 @@ private fun CityLine(city: City, now: ZonedDateTime, h24: Boolean) {
                 .background(if (daylight) Color(0xFFFFC94D) else Color(0xFF7C83D6)),
         )
         Spacer(Modifier.width(10.dp))
-        Text(city.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(city.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
         Text(relativeDayOffset(now, t), color = Dim, fontSize = 14.sp, maxLines = 1)
         Spacer(Modifier.width(12.dp))
         Text(
-            formatClock(t, h24) + if (h24) "" else " " + amPm(t.hour),
+            formatClockAmPm(t.hour, t.minute, h24),
             color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = ClockDigits,
         )
     }
@@ -563,9 +566,9 @@ private fun CityLine(city: City, now: ZonedDateTime, h24: Boolean) {
 fun relativeDayOffset(local: ZonedDateTime, other: ZonedDateTime): String {
     val diffMin = (other.offset.totalSeconds - local.offset.totalSeconds) / 60
     val day = when {
-        other.toLocalDate().isAfter(local.toLocalDate()) -> "Tomorrow"
-        other.toLocalDate().isBefore(local.toLocalDate()) -> "Yesterday"
-        else -> "Today"
+        other.toLocalDate().isAfter(local.toLocalDate()) -> T("Tomorrow")
+        other.toLocalDate().isBefore(local.toLocalDate()) -> T("Yesterday")
+        else -> T("Today")
     }
     if (diffMin == 0) return day
     val sign = if (diffMin > 0) "+" else "−"
@@ -725,7 +728,7 @@ private fun Globe(
         cities.forEach { city ->
             project(city.lat, city.lon)?.let { p ->
                 drawCircle(Color.White, r * 0.022f, p)
-                val layout = measurer.measure(city.name, labelStyle)
+                val layout = measurer.measure(city.label, labelStyle)
                 drawText(layout, topLeft = Offset(p.x + r * 0.04f, p.y - layout.size.height / 2f))
             }
         }
@@ -828,11 +831,11 @@ fun SolarFace(h24: Boolean, font: ClockFont = ClockFont.CLASSIC) {
     )
     // Under the hills: sunrise, sunset and how long the day is (or how long until sunrise).
     val info = when {
-        times.alwaysUp -> "The sun doesn't set today"
-        times.alwaysDown -> "The sun doesn't rise today"
+        times.alwaysUp -> T("The sun doesn't set today")
+        times.alwaysDown -> T("The sun doesn't rise today")
         rise == null || set == null -> ""
-        sunUp -> "${hoursMinutes(set - rise)} of daylight"
-        nowMs < rise -> "Sunrise in ${hoursMinutes(rise - nowMs)}"
+        sunUp -> T("${hoursMinutesEn(set - rise)} of daylight")
+        nowMs < rise -> T("Sunrise in ${hoursMinutesEn(rise - nowMs)}")
         else -> ""
     }
     val textShadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 16f)
@@ -889,12 +892,15 @@ fun SolarFace(h24: Boolean, font: ClockFont = ClockFont.CLASSIC) {
     }
 }
 
-private fun hoursMinutes(ms: Long): String {
+/** "12h 30m", always English: used when building a longer key that [T] translates as a whole. */
+private fun hoursMinutesEn(ms: Long): String {
     val totalMin = (ms / 60_000).toInt()
     val hh = totalMin / 60
     val mm = totalMin % 60
     return if (hh > 0) "${hh}h ${mm}m" else "${mm}m"
 }
+
+private fun hoursMinutes(ms: Long): String = T(hoursMinutesEn(ms))
 
 /** A small half sun on a line, with an arrow up (sunrise) or down (sunset). */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSunMark(leftCenter: Offset, size: Float, rising: Boolean) {

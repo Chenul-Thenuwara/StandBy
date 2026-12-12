@@ -1,5 +1,7 @@
 package app.nightstand.data
 
+import app.nightstand.i18n.T
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder

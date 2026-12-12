@@ -1,5 +1,7 @@
 package app.nightstand.data
 
+import app.nightstand.i18n.T
+
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
