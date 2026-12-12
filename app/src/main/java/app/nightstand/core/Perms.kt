@@ -1,5 +1,7 @@
 package app.nightstand.core
 
+import app.nightstand.i18n.T
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity

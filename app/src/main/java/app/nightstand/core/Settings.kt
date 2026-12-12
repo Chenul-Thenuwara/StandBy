@@ -3,6 +3,7 @@ package app.nightstand.core
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import app.nightstand.i18n.T
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,18 +12,26 @@ const val APPLE_MUSIC_PACKAGE = "com.apple.android.music"
 const val ANY_PLAYER = "*"
 const val SPOTIFY_PACKAGE = "com.spotify.music"
 
-enum class NightMode(val label: String) { OFF("Off"), AUTO("Auto"), SCHEDULE("Schedule"), ALWAYS("Always") }
+enum class NightMode(private val en: String) {
+    OFF("Off"), AUTO("Auto"), SCHEDULE("Schedule"), ALWAYS("Always");
+    val label: String get() = T(en)
+}
 
-enum class ClockFace(val label: String) {
+enum class ClockFace(private val en: String) {
     DIGITAL("Digital"),
     ANALOG("Analog"),
     WORLD("World"),
     SOLAR("Solar"),
-    FLOAT("Float"),
+    FLOAT("Float");
+
+    val label: String get() = T(en)
+
+    /** The English key, for callers that build a longer string and translate it in one go. */
+    val labelEn: String get() = en
 }
 
 /** Typefaces for the big time. The first three are the phone's own; the rest ship with the app (OFL). */
-enum class ClockFont(val label: String) {
+enum class ClockFont(private val en: String) {
     CLASSIC("Classic"),
     THIN("Thin"),
     HEAVY("Heavy"),
@@ -35,11 +44,16 @@ enum class ClockFont(val label: String) {
     STENCIL("Stencil"),
     SCRIPT("Script"),
     MONO("Mono"),
-    PIXEL("Pixel"),
+    PIXEL("Pixel");
+
+    val label: String get() = T(en)
 }
 /** How the big time is drawn: filled, as an outline, or filled with a soft glow. */
-enum class ClockLook(val label: String) { SOLID("Solid"), OUTLINE("Outline"), GLOW("Glow") }
-enum class WidgetKind(val label: String) {
+enum class ClockLook(private val en: String) {
+    SOLID("Solid"), OUTLINE("Outline"), GLOW("Glow");
+    val label: String get() = T(en)
+}
+enum class WidgetKind(private val en: String) {
     CLOCK("Clock"),
     MUSIC("Now Playing"),
     CALENDAR("Calendar"),
@@ -50,14 +64,19 @@ enum class WidgetKind(val label: String) {
     ALARM("Alarm"),
     WORLD_CLOCK("World Clock"),
     DATE("Date & Moon"),
-    HOME("Home"),
+    HOME("Home");
+
+    val label: String get() = T(en)
 }
 
 const val GOOGLE_HOME_PACKAGE = "com.google.android.apps.chromecast.app"
 
 /** Where the photo frame gets its pictures. */
 
-enum class TimeFormat(val label: String) { SYSTEM("System"), H12("12-hour"), H24("24-hour") }
+enum class TimeFormat(private val en: String) {
+    SYSTEM("System"), H12("12-hour"), H24("24-hour");
+    val label: String get() = T(en)
+}
 
 data class StandbySettings(
     // Behaviour

@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -98,8 +100,8 @@ fun PhotosPage(settings: StandbySettings, h24: Boolean, controller: StandbyContr
             list.isEmpty() -> Box(Modifier.fillMaxSize().padding(BurnInBleed)) {
                 CenterMessage(
                     icon = { Glyph(GlyphType.PHOTO, Modifier.size(60.dp), Faint) },
-                    title = "Show your photos here",
-                    body = "Choose the photos to show in Nightstand settings. Tap to open them.",
+                    title = T("Show your photos here"),
+                    body = T("Choose the photos to show in Nightstand settings. Tap to open them."),
                     onClick = { controller.openSettings() },
                 )
             }

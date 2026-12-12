@@ -1,5 +1,7 @@
 package app.nightstand.update
 
+import app.nightstand.i18n.T
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -25,18 +27,17 @@ class UpdateReceiver : BroadcastReceiver() {
                     return
                 }
                 runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { AppUpdates.onInstallFinished(false, "Android didn't show the install screen. Try again.") }
+                    .onFailure { AppUpdates.onInstallFinished(false, T("Android didn't show the install screen. Try again.")) }
             }
             PackageInstaller.STATUS_SUCCESS -> AppUpdates.onInstallFinished(true, null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> AppUpdates.onInstallFinished(false, "The update was cancelled.")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> AppUpdates.onInstallFinished(false, T("The update was cancelled."))
             PackageInstaller.STATUS_FAILURE_CONFLICT,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
             -> AppUpdates.onInstallFinished(
                 false,
-                "Android couldn't install this update over your copy. If you built Nightstand yourself, " +
-                    "uninstall it first, then install the version from GitHub.",
+                T("Android couldn't install this update over your copy. If you built Nightstand yourself, uninstall it first, then install the version from GitHub."),
             )
-            PackageInstaller.STATUS_FAILURE_STORAGE -> AppUpdates.onInstallFinished(false, "There isn't enough free space for the update.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> AppUpdates.onInstallFinished(false, T("There isn't enough free space for the update."))
             else -> AppUpdates.onInstallFinished(false, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
         }
     }

@@ -1,5 +1,9 @@
 package app.nightstand.ui
 
+import app.nightstand.i18n.Lang
+
+import app.nightstand.i18n.T
+
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -74,7 +78,17 @@ fun formatClock(hour: Int, minute: Int, h24: Boolean): String =
 
 fun formatClock(t: ZonedDateTime, h24: Boolean): String = formatClock(t.hour, t.minute, h24)
 
-fun amPm(hour: Int): String = if (hour < 12) "AM" else "PM"
+fun amPm(hour: Int): String = if (hour < 12) T("AM") else T("PM")
+
+/** "上午 7:10" in Chinese, "7:10 AM" in English: the marker goes in front for Chinese. */
+fun formatClockAmPm(hour: Int, minute: Int, h24: Boolean): String {
+    val clock = formatClock(hour, minute, h24)
+    return when {
+        h24 -> clock
+        Lang.isZh() -> amPm(hour) + clock
+        else -> clock + " " + amPm(hour)
+    }
+}
 
 fun formatTimeOfDay(millis: Long, h24: Boolean): String {
     val z = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
@@ -82,7 +96,7 @@ fun formatTimeOfDay(millis: Long, h24: Boolean): String {
 }
 
 fun formatTimeOfDay(z: ZonedDateTime, h24: Boolean): String =
-    formatClock(z.hour, z.minute, h24) + if (h24) "" else " " + amPm(z.hour)
+    formatClockAmPm(z.hour, z.minute, h24)
 
 fun formatDuration(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
@@ -92,7 +106,7 @@ fun formatDuration(ms: Long): String {
     return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%d:%02d", m, s)
 }
 
-fun pattern(p: String): DateTimeFormatter = DateTimeFormatter.ofPattern(p, Locale.getDefault())
+fun pattern(p: String): DateTimeFormatter = DateTimeFormatter.ofPattern(Lang.pattern(p), Lang.locale())
 
 fun formatTemp(value: Double): String = "${Math.round(value)}°"
 

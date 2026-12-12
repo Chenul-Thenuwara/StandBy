@@ -1,5 +1,7 @@
 package app.nightstand.core
 
+import app.nightstand.i18n.T
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,12 +15,12 @@ object Notifications {
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        val service = NotificationChannel(CHANNEL_SERVICE, "StandBy watcher", NotificationManager.IMPORTANCE_MIN).apply {
-            description = "Quietly waits for charging so the clock can appear by itself. You can hide this notification."
+        val service = NotificationChannel(CHANNEL_SERVICE, T("StandBy watcher"), NotificationManager.IMPORTANCE_MIN).apply {
+            description = T("Quietly waits for charging so the clock can appear by itself. You can hide this notification.")
             setShowBadge(false)
         }
-        val launch = NotificationChannel(CHANNEL_LAUNCH, "StandBy launcher", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Used to open the bedside clock over the lock screen."
+        val launch = NotificationChannel(CHANNEL_LAUNCH, T("StandBy launcher"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = T("Used to open the bedside clock over the lock screen.")
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)

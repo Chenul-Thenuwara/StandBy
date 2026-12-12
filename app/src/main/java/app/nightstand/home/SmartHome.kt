@@ -1,5 +1,7 @@
 package app.nightstand.home
 
+import app.nightstand.i18n.T
+
 import android.content.Context
 import android.util.Log
 import androidx.activity.result.ActivityResultCaller
@@ -128,17 +130,17 @@ object SmartHome {
             Home.getClient(context.applicationContext, HomeConfig(coroutineContext = Dispatchers.IO, factoryRegistry = registry))
                 .also { client = it }
         } catch (t: Throwable) {
-            Log.w(TAG, "Home APIs unavailable", t)
+            Log.w(TAG, T("Home APIs unavailable"), t)
             null
         }
     }
 
-    /** Lets [activity] show Google's "allow access to your home" screen. Call in onCreate. */
+    /** Lets [activity] show Google's T("allow access to your home") screen. Call in onCreate. */
     fun registerForPermissions(context: Context, activity: ActivityResultCaller) {
         try {
             client(context)?.registerActivityResultCallerForPermissions(activity)
         } catch (t: Throwable) {
-            Log.w(TAG, "register failed", t)
+            Log.w(TAG, T("register failed"), t)
         }
     }
 
@@ -171,7 +173,7 @@ object SmartHome {
                 throw c // stopped on purpose; leave the state alone
             } catch (t: Throwable) {
                 Log.w(TAG, "permissions", t)
-                _state.value = HomeState.Failed(t.message ?: "Couldn't reach Google Home")
+                _state.value = HomeState.Failed(t.message ?: T("Couldn't reach Google Home"))
             }
         }
     }
@@ -199,7 +201,7 @@ object SmartHome {
      * first. Returns null on success, or a message to show.
      */
     suspend fun connect(context: Context, again: Boolean = false): String? {
-        val c = client(context) ?: return "Google Play services is needed for Google Home."
+        val c = client(context) ?: return T("Google Play services is needed for Google Home.")
         return try {
             val r = c.requestPermissions(forceLaunch = again)
             when (r.status) {
@@ -207,14 +209,14 @@ object SmartHome {
                     start(context)
                     null
                 }
-                PermissionsResultStatus.CANCELLED -> "Cancelled."
-                else -> r.errorMessage ?: "Google Home said no. Check GOOGLE_HOME_SETUP.md."
+                PermissionsResultStatus.CANCELLED -> T("Cancelled.")
+                else -> r.errorMessage ?: T("Google Home said no. Check GOOGLE_HOME_SETUP.md.")
             }
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (t: Throwable) {
             Log.w(TAG, "requestPermissions", t)
-            t.message ?: "Couldn't open Google Home sign-in."
+            t.message ?: T("Couldn't open Google Home sign-in.")
         }
     }
 
@@ -252,7 +254,7 @@ object SmartHome {
             }
                 .catch { t ->
                     Log.w(TAG, "devices", t)
-                    _state.value = HomeState.Failed(t.message ?: "Couldn't load your devices")
+                    _state.value = HomeState.Failed(t.message ?: T("Couldn't load your devices"))
                 }
                 .collect { _state.value = HomeState.Connected(it) }
         }

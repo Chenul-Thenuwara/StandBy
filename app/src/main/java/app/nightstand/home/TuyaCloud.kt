@@ -1,5 +1,7 @@
 package app.nightstand.home
 
+import app.nightstand.i18n.T
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
@@ -111,7 +113,7 @@ object TuyaCloud {
     suspend fun connect(ctx: Context, accessId: String, secret: String, region: Region): String? = withContext(Dispatchers.IO) {
         init(ctx)
         val candidate = Keys(accessId.trim(), secret.trim(), region)
-        if (candidate.accessId.isEmpty() || candidate.secret.isEmpty()) return@withContext "Enter both the Access ID and the Access Secret."
+        if (candidate.accessId.isEmpty() || candidate.secret.isEmpty()) return@withContext T("Enter both the Access ID and the Access Secret.")
         mutex.withLock {
             val old = keys
             keys = candidate
@@ -133,7 +135,7 @@ object TuyaCloud {
                 keys = old
                 token = null
                 Log.w(TAG, "connect", t)
-                "Couldn't reach Tuya. Check the internet connection and try again."
+                T("Couldn't reach Tuya. Check the internet connection and try again.")
             }
         }
     }
@@ -316,8 +318,8 @@ object TuyaCloud {
         token?.let { if (SystemClock.elapsedRealtime() < tokenUntil) return it }
         val json = request(k, null, "GET", "/v1.0/token", mapOf("grant_type" to "1"), "")
         if (!json.optBoolean("success", false)) throw TuyaException(explain(json.optInt("code"), json.optString("msg")))
-        val r = json.optJSONObject("result") ?: throw TuyaException("Tuya sent an empty answer.")
-        val t = r.optString("access_token").ifEmpty { throw TuyaException("Tuya sent no access token.") }
+        val r = json.optJSONObject("result") ?: throw TuyaException(T("Tuya sent an empty answer."))
+        val t = r.optString("access_token").ifEmpty { throw TuyaException(T("Tuya sent no access token.")) }
         token = t
         tokenUntil = SystemClock.elapsedRealtime() + (r.optLong("expire_time", 3600) - 120).coerceAtLeast(60) * 1000
         return t
@@ -353,12 +355,12 @@ object TuyaCloud {
     }
 
     private fun explain(code: Int, msg: String): String = when (code) {
-        1004 -> "The Access Secret doesn't match. Copy it again from your Tuya cloud project."
-        1005, 2009 -> "Tuya doesn't know this Access ID in that data centre. Check the Access ID and the data centre."
-        1010 -> "Tuya's sign-in expired. Try again."
-        1106, 28841105 -> "This cloud project isn't allowed to read devices yet. In the Tuya console, open the project's Service API tab and make sure IoT Core and Authorization are added."
-        28841101, 28841002 -> "Your Tuya cloud plan has expired. Extend the IoT Core trial in the Tuya console (Cloud > Cloud Services), then tap Try again."
-        2406, 1114 -> "Your Smart Life account isn't linked to this cloud project. In the Tuya console, open Devices > Link App Account and scan the code with the Smart Life app."
+        1004 -> T("The Access Secret doesn't match. Copy it again from your Tuya cloud project.")
+        1005, 2009 -> T("Tuya doesn't know this Access ID in that data centre. Check the Access ID and the data centre.")
+        1010 -> T("Tuya's sign-in expired. Try again.")
+        1106, 28841105 -> T("This cloud project isn't allowed to read devices yet. In the Tuya console, open the project's Service API tab and make sure IoT Core and Authorization are added.")
+        28841101, 28841002 -> T("Your Tuya cloud plan has expired. Extend the IoT Core trial in the Tuya console (Cloud > Cloud Services), then tap Try again.")
+        2406, 1114 -> T("Your Smart Life account isn't linked to this cloud project. In the Tuya console, open Devices > Link App Account and scan the code with the Smart Life app.")
         else -> "Tuya said: ${msg.ifBlank { "error $code" }}"
     }
 

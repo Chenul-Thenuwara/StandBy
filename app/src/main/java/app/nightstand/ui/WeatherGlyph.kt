@@ -1,5 +1,7 @@
 package app.nightstand.ui
 
+import app.nightstand.i18n.T
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,7 +33,7 @@ fun skyFor(code: Int): Sky = when (code) {
     else -> Sky.CLOUDY
 }
 
-fun weatherLabel(code: Int, isDay: Boolean): String = when (skyFor(code)) {
+fun weatherLabel(code: Int, isDay: Boolean): String = T(when (skyFor(code)) {
     Sky.CLEAR -> when {
         code == 1 && isDay -> "Mostly Sunny"
         code == 1 -> "Mostly Clear"
@@ -45,7 +47,7 @@ fun weatherLabel(code: Int, isDay: Boolean): String = when (skyFor(code)) {
     Sky.RAIN -> if (code in 80..82) "Showers" else "Rain"
     Sky.SNOW -> "Snow"
     Sky.STORM -> "Thunderstorms"
-}
+})
 
 @Composable
 fun WeatherGlyph(code: Int, isDay: Boolean, modifier: Modifier = Modifier) {
