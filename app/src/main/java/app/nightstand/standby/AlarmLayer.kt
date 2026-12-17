@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -121,9 +123,9 @@ private fun RingingScreen(alarm: RingingAlarm, controller: StandbyController, h2
                     Spacer(Modifier.width(10.dp))
                     Text(
                         when {
-                            alarm.isTimer -> "Timer · Time's up"
+                            alarm.isTimer -> T("Timer · Time's up")
                             alarm.label.isNotBlank() -> alarm.label
-                            else -> "Alarm"
+                            else -> T("Alarm")
                         },
                         color = AlarmOrange, fontSize = 24.sp, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -143,23 +145,23 @@ private fun RingingScreen(alarm: RingingAlarm, controller: StandbyController, h2
             ) {
                 val snooze = alarm.snooze
                 if (snooze != null) {
-                    AlarmButton("Snooze", AlarmOrange, Color.Black, 110.dp, Modifier.scale(1f + 0.025f * breath)) {
+                    AlarmButton(T("Snooze"), AlarmOrange, Color.Black, 110.dp, Modifier.scale(1f + 0.025f * breath)) {
                         controller.sendCallAction(snooze)
                     }
                 }
                 when {
                     alarm.stop != null -> AlarmButton(
-                        "Stop",
+                        T("Stop"),
                         if (snooze != null) StopGrey else AlarmOrange,
                         if (snooze != null) Color.White else Color.Black,
                         if (snooze != null) 76.dp else 110.dp,
                     ) { controller.sendCallAction(alarm.stop) }
                     // A clock app without a Stop button in its notification: open its own alarm screen.
-                    else -> AlarmButton("Open", StopGrey, Color.White, 76.dp) { controller.sendCallAction(alarm.open) }
+                    else -> AlarmButton(T("Open"), StopGrey, Color.White, 76.dp) { controller.sendCallAction(alarm.open) }
                 }
                 val addTime = alarm.addTime
                 if (snooze == null && addTime != null) {
-                    AlarmButton("+1 min", StopGrey, Color.White, 76.dp) { controller.sendCallAction(addTime) }
+                    AlarmButton(T("+1 min"), StopGrey, Color.White, 76.dp) { controller.sendCallAction(addTime) }
                 }
             }
         }

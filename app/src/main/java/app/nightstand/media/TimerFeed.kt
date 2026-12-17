@@ -43,10 +43,10 @@ object TimerFeed {
     private val _timer = MutableStateFlow<RunningTimer?>(null)
     val timer: StateFlow<RunningTimer?> = _timer.asStateFlow()
 
-    private val pauseWords = listOf("pause")
-    private val resumeWords = listOf("resume", "start", "continue")
-    private val stopWords = listOf("reset", "stop", "delete", "cancel", "dismiss")
-    private val addWords = listOf("add 1", "+1", "+ 1", "+0:", "+1:00")
+    private val pauseWords = listOf("pause", "暂停", "暂 停")
+    private val resumeWords = listOf("resume", "start", "continue", "继续", "开始", "恢复")
+    private val stopWords = listOf("reset", "stop", "delete", "cancel", "dismiss", "重置", "停止", "删除", "取消", "关闭")
+    private val addWords = listOf("add 1", "+1", "+ 1", "+0:", "+1:00", "加 1", "加1", "延长", "增加")
 
     fun onPosted(ctx: Context, sbn: StatusBarNotification) {
         val n = sbn.notification ?: return

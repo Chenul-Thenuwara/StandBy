@@ -1,5 +1,7 @@
 package app.nightstand.media
 
+import app.nightstand.i18n.T
+
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Person
@@ -51,9 +53,9 @@ object CallFeed {
     private val icons = HashMap<String, Bitmap?>()
 
     // Words call apps use on their buttons, for those that don't use Android's call style (API 31).
-    private val answerWords = listOf("answer", "accept", "pick up")
-    private val declineWords = listOf("decline", "reject", "dismiss", "ignore")
-    private val hangUpWords = listOf("hang up", "end call", "end", "leave")
+    private val answerWords = listOf("answer", "accept", "pick up", "接听", "接通", "接起", "应答")
+    private val declineWords = listOf("decline", "reject", "dismiss", "ignore", "挂断", "拒接", "拒绝", "忽略")
+    private val hangUpWords = listOf("hang up", "end call", "end", "leave", "挂断", "结束通话", "结束")
 
     fun onPosted(ctx: Context, sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
@@ -125,7 +127,7 @@ object CallFeed {
         val pm = ctx.packageManager
         val pkg = sbn.packageName
         val label = labels.getOrPut(pkg) {
-            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("Call")
+            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(T("Call"))
         }
         val icon = icons.getOrPut(pkg) { runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96) }.getOrNull() }
         val started = if (!isRinging && n.`when` > 0 && n.`when` <= System.currentTimeMillis()) n.`when` else 0L

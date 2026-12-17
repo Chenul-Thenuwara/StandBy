@@ -1,5 +1,7 @@
 package app.nightstand.update
 
+import app.nightstand.i18n.T
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -110,6 +112,7 @@ object AppUpdates {
                     }
                 } catch (t: Throwable) {
                     Log.w(TAG, "check", t)
+                    // Keep the stored message in English; the UI translates it when it is shown.
                     if (force) _state.value = State.Failed("Couldn't reach GitHub. Check the internet connection and try again.")
                 }
             }
@@ -132,10 +135,10 @@ object AppUpdates {
                     _state.value = State.Installing(release)
                     startInstall(app, apk)
                 } catch (e: UpdateException) {
-                    _state.value = State.Failed(e.message ?: "The update didn't work.", release)
+                    _state.value = State.Failed(e.message ?: T("The update didn't work."), release)
                 } catch (t: Throwable) {
                     Log.w(TAG, "install", t)
-                    _state.value = State.Failed("The download didn't finish. Check the internet connection and try again.", release)
+                    _state.value = State.Failed(T("The download didn't finish. Check the internet connection and try again."), release)
                 }
             }
         }
@@ -159,7 +162,7 @@ object AppUpdates {
     internal fun onInstallFinished(success: Boolean, message: String?) {
         val release = (_state.value as? State.Installing)?.release
         _state.value = if (success) State.UpToDate
-        else State.Failed(message?.takeIf { it.isNotBlank() } ?: "The update was cancelled.", release)
+        else State.Failed(message?.takeIf { it.isNotBlank() } ?: T("The update was cancelled."), release)
     }
 
     // --- GitHub ----------------------------------------------------------------------------------------
@@ -222,9 +225,9 @@ object AppUpdates {
             conn.instanceFollowRedirects = true // GitHub sends the file from its download servers (https)
             conn.setRequestProperty("User-Agent", "Nightstand-app")
             if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
-            if (conn.url.protocol != "https") throw UpdateException("The download wasn't secure, so it was stopped.")
+            if (conn.url.protocol != "https") throw UpdateException(T("The download wasn't secure, so it was stopped."))
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.apkSize
-            if (total > MAX_APK_BYTES) throw UpdateException("The update file is unexpectedly large, so it wasn't downloaded.")
+            if (total > MAX_APK_BYTES) throw UpdateException(T("The update file is unexpectedly large, so it wasn't downloaded."))
             var done = 0L
             var lastShown = 0f
             conn.inputStream.use { input ->
@@ -234,7 +237,7 @@ object AppUpdates {
                         val n = input.read(buf)
                         if (n < 0) break
                         done += n
-                        if (done > MAX_APK_BYTES) throw UpdateException("The update file is unexpectedly large, so it was stopped.")
+                        if (done > MAX_APK_BYTES) throw UpdateException(T("The update file is unexpectedly large, so it was stopped."))
                         out.write(buf, 0, n)
                         if (total > 0) {
                             val p = (done.toFloat() / total).coerceIn(0f, 1f)
@@ -255,12 +258,12 @@ object AppUpdates {
     /** It must be Nightstand, newer than this copy, and signed with the same key. */
     private fun verify(ctx: Context, apk: File) {
         val pm = ctx.packageManager
-        val archive = archiveInfo(pm, apk) ?: throw UpdateException("The downloaded file isn't a valid app.")
-        if (archive.packageName != ctx.packageName) throw UpdateException("The downloaded file isn't Nightstand.")
+        val archive = archiveInfo(pm, apk) ?: throw UpdateException(T("The downloaded file isn't a valid app."))
+        if (archive.packageName != ctx.packageName) throw UpdateException(T("The downloaded file isn't Nightstand."))
         val installed = installedInfo(ctx, PackageManager.GET_SIGNING_CERTIFICATES)
-            ?: throw UpdateException("Couldn't read this copy of Nightstand.")
+            ?: throw UpdateException(T("Couldn't read this copy of Nightstand."))
         if (archive.longVersionCode <= installed.longVersionCode) {
-            throw UpdateException("This copy is already up to date.")
+            throw UpdateException(T("This copy is already up to date."))
         }
         val theirs = archive.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }?.toSet()
         val ours = installed.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }?.toSet()
@@ -303,8 +306,8 @@ object AppUpdates {
     fun createChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Tells you when a new version of Nightstand is ready to install."
+            NotificationChannel(CHANNEL, T("App updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = T("Tells you when a new version of Nightstand is ready to install.")
                 setShowBadge(true)
             },
         )
@@ -320,7 +323,7 @@ object AppUpdates {
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_standby)
             .setContentTitle("Nightstand ${release.version} is available")
-            .setContentText("Tap to update.")
+            .setContentText(T("Tap to update."))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

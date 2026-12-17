@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -97,12 +99,12 @@ private fun TimerBar(t: RunningTimer, controller: StandbyController) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.widthIn(min = 130.dp, max = 300.dp)) {
-            val name = t.label.ifBlank { "Timer" }
+            val name = t.label.ifBlank { T("Timer") }
             Text(
                 buildString {
                     append(name)
-                    if (t.paused) append(" · Paused")
-                    if (t.others > 0) append(" · ${t.others} more")
+                    if (t.paused) append(T(" · Paused"))
+                    if (t.others > 0) append(T(" · ${t.others} more"))
                 },
                 color = TimerOrange, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,

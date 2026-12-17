@@ -1,5 +1,7 @@
 package app.nightstand.data
 
+import app.nightstand.i18n.T
+
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -81,14 +83,16 @@ object Sun {
         return (((days % synodic) + synodic) % synodic) / synodic
     }
 
-    fun moonPhaseName(phase: Double): String = when {
-        phase < 0.03 || phase > 0.97 -> "New Moon"
-        phase < 0.22 -> "Waxing Crescent"
-        phase < 0.28 -> "First Quarter"
-        phase < 0.47 -> "Waxing Gibbous"
-        phase < 0.53 -> "Full Moon"
-        phase < 0.72 -> "Waning Gibbous"
-        phase < 0.78 -> "Last Quarter"
-        else -> "Waning Crescent"
-    }
+    fun moonPhaseName(phase: Double): String = T(
+        when {
+            phase < 0.03 || phase > 0.97 -> "New Moon"
+            phase < 0.22 -> "Waxing Crescent"
+            phase < 0.28 -> "First Quarter"
+            phase < 0.47 -> "Waxing Gibbous"
+            phase < 0.53 -> "Full Moon"
+            phase < 0.72 -> "Waning Gibbous"
+            phase < 0.78 -> "Last Quarter"
+            else -> "Waning Crescent"
+        }
+    )
 }

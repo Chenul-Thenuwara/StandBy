@@ -1,5 +1,7 @@
 package app.nightstand.ui
 
+import app.nightstand.i18n.T
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +33,7 @@ fun StackEditorList(stack: List<WidgetKind>, onChange: (List<WidgetKind>) -> Uni
     val others = WidgetKind.entries.filter { it !in stack }
     Column(modifier.verticalScroll(rememberScrollState())) {
         if (stack.isEmpty()) {
-            Text("This stack is empty. Add a widget below.", color = Dim, fontSize = 15.sp, modifier = Modifier.padding(4.dp))
+            Text(T("This stack is empty. Add a widget below."), color = Dim, fontSize = 15.sp, modifier = Modifier.padding(4.dp))
         }
         stack.forEachIndexed { i, kind ->
             EditorRow(
@@ -44,7 +46,7 @@ fun StackEditorList(stack: List<WidgetKind>, onChange: (List<WidgetKind>) -> Uni
         }
         if (others.isNotEmpty()) {
             Text(
-                "More widgets",
+                T("More widgets"),
                 color = Dim,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 4.dp),

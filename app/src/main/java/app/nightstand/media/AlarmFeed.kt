@@ -51,9 +51,10 @@ object AlarmFeed {
     fun isAftermath(sbn: StatusBarNotification): Boolean =
         sbn.packageName == lastPackage && SystemClock.elapsedRealtime() - endedAt < 15_000
 
-    private val snoozeWords = listOf("snooze")
-    private val stopWords = listOf("stop", "dismiss", "turn off", "done")
-    private val addWords = listOf("add 1", "+1", "+ 1", "+0:", "+1:00")
+    // English and Chinese, so the buttons of both kinds of clock app are found.
+    private val snoozeWords = listOf("snooze", "稍后", "再响", "小睡", "延时")
+    private val stopWords = listOf("stop", "dismiss", "turn off", "done", "停止", "关闭", "结束", "停止闹钟")
+    private val addWords = listOf("add 1", "+1", "+ 1", "+0:", "+1:00", "加 1", "加1", "延长", "增加")
 
     fun onPosted(ctx: Context, sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
@@ -101,13 +102,19 @@ object AlarmFeed {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
             ?.takeIf { it.isNotEmpty() } ?: metricLabels(extras).firstOrNull().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val timerWords = listOf("timer", "time's up", "time’s up", "time is up")
-        val isTimer = snooze == null &&
-            (addTime != null || timerWords.any { title.lowercase().contains(it) || text.lowercase().contains(it) })
+        // A timer's notification is titled exactly "Timer"/"计时"/"定时"; an alarm called
+        // "定时起床" must stay an alarm, so match the whole title and only fall back to the body.
+        val timerTitles = setOf("timer", "计时", "计时器", "定时", "定时器")
+        val timerNotes = listOf("time's up", "time’s up", "time is up", "时间到")
+        val isTimer = snooze == null && (
+            addTime != null ||
+                title.lowercase() in timerTitles ||
+                timerNotes.any { text.lowercase().contains(it) }
+            )
         // The clock apps title the notification "Alarm" or with its name; the name is what's worth showing.
         val label = when {
             n.visibility == Notification.VISIBILITY_SECRET -> ""
-            title.isBlank() || title.equals("alarm", ignoreCase = true) -> ""
+            title.isBlank() || title.equals("alarm", ignoreCase = true) || title == "闹钟" || title == "警报" -> ""
             isTimer -> ""
             looksLikeTime(title) -> ""
             else -> title

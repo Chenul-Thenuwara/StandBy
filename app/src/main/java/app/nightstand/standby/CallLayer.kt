@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -115,11 +117,11 @@ private fun IncomingCall(call: PhoneCall, controller: StandbyController) {
                         Image(img, null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text("${call.appLabel} · Incoming call", color = Dim, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(T("${call.appLabel} · Incoming call"), color = Dim, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    call.caller.ifBlank { "Incoming call" },
+                    call.caller.ifBlank { T("Incoming call") },
                     color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.SemiBold,
                     lineHeight = 56.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
@@ -127,13 +129,13 @@ private fun IncomingCall(call: PhoneCall, controller: StandbyController) {
             Spacer(Modifier.width(32.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (call.decline != null) {
-                    CallButton(GlyphType.PHONE_DOWN, DeclineRed, "Decline", 84.dp) { controller.sendCallAction(call.decline) }
+                    CallButton(GlyphType.PHONE_DOWN, DeclineRed, T("Decline"), 84.dp) { controller.sendCallAction(call.decline) }
                 }
                 if (call.answer != null) {
-                    CallButton(GlyphType.PHONE, AnswerGreen, "Answer", 84.dp) { controller.sendCallAction(call.answer) }
+                    CallButton(GlyphType.PHONE, AnswerGreen, T("Answer"), 84.dp) { controller.sendCallAction(call.answer) }
                 } else {
                     // A call app without buttons in its notification: open its own call screen.
-                    CallButton(GlyphType.PHONE, AnswerGreen, "Open", 84.dp) { controller.sendCallAction(call.open) }
+                    CallButton(GlyphType.PHONE, AnswerGreen, T("Open"), 84.dp) { controller.sendCallAction(call.open) }
                 }
             }
         }
@@ -165,7 +167,7 @@ private fun OngoingCallBar(call: PhoneCall, controller: StandbyController) {
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (call.startedAt > 0) formatCallTime(elapsed) else "${call.appLabel} call",
+                if (call.startedAt > 0) formatCallTime(elapsed) else T("${call.appLabel} call"),
                 color = AnswerGreen, fontSize = 14.sp, maxLines = 1,
             )
         }

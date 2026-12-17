@@ -1,5 +1,9 @@
 package app.nightstand.data
 
+import app.nightstand.i18n.T
+
+import app.nightstand.i18n.Lang
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -67,7 +71,7 @@ internal fun java.io.InputStream.readTextCapped(max: Int = 2 * 1024 * 1024): Str
     while (true) {
         val n = input.read(buf)
         if (n < 0) break
-        if (out.size() + n > max) throw java.io.IOException("Response too large")
+        if (out.size() + n > max) throw java.io.IOException(T("Response too large"))
         out.write(buf, 0, n)
     }
     out.toString(Charsets.UTF_8.name())
@@ -128,7 +132,7 @@ object WeatherRepository {
 
     suspend fun searchCity(query: String): List<Place> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
-        val url = "https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=" +
+        val url = "https://geocoding-api.open-meteo.com/v1/search?count=8&language=${if (Lang.isZh()) "zh" else "en"}&format=json&name=" +
             URLEncoder.encode(query.trim(), "UTF-8")
         val body = httpGet(url) ?: return@withContext emptyList()
         try {
@@ -147,6 +151,8 @@ object WeatherRepository {
         val manual = if (s.hasManualLocation) Place(s.weatherPlace, "", s.weatherLat, s.weatherLon) else null
         if (!s.weatherUseDeviceLocation || !Perms.location(context)) return manual
         val loc = deviceLocation(context) ?: return manual
+        // Stored in English: the value is cached and shown by widgets, so translating it
+        // here would freeze the language it was fetched in.
         val name = reverseGeocode(context, loc.latitude, loc.longitude) ?: "My Location"
         return Place(name, "", loc.latitude, loc.longitude)
     }

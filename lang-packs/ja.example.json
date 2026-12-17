@@ -1,0 +1,35 @@
+{
+  "code": "ja",
+  "name": "日本語",
+  "exact": {
+    "Done": "完了",
+    "Snooze": "スヌーズ",
+    "Stop": "停止",
+    "Open": "開く",
+    "Alarm": "アラーム",
+    "Timer": "タイマー",
+    "Today": "今日",
+    "Tomorrow": "明日",
+    "Yesterday": "昨日",
+    "Weather": "天気",
+    "Clock": "時計",
+    "Widgets": "ウィジェット",
+    "Setup": "セットアップ",
+    "Updates": "アップデート",
+    "Language": "言語",
+    "Show now": "今すぐ表示",
+    "Incoming call": "着信",
+    "Answer": "応答",
+    "Decline": "拒否",
+    "No photos": "写真なし",
+    "Now": "現在",
+    "AM": "午前",
+    "PM": "午後"
+  },
+  "rules": [
+    ["^(.+) · Incoming call$", "$1 · 着信"],
+    ["^in (\\d+) min$", "$1 分後"],
+    ["^Full by (.+)$", "$1 に満充電"],
+    ["^(\\d+) devices\\.$", "デバイス $1 台"]
+  ]
+}

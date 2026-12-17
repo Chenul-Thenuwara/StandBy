@@ -1,5 +1,7 @@
 package app.nightstand.standby
 
+import app.nightstand.i18n.T
+
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -341,7 +343,7 @@ private fun ChargingBadge(battery: BatteryInfo, modifier: Modifier = Modifier) {
         ) {
             Glyph(GlyphType.BOLT, Modifier.size(20.dp), green)
             Spacer(Modifier.width(6.dp))
-            Text("${battery.percent}%", color = green, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(T("${battery.percent}%"), color = green, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -405,7 +407,7 @@ private fun NotificationBanner(n: IncomingNotification, preview: Boolean, onOpen
         Column(Modifier.weight(1f)) {
             Text(n.appLabel, color = Dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (preview && n.title.isBlank() && n.text.isBlank()) {
-                Text("New notification", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(T("New notification"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             } else if (preview) {
                 if (n.title.isNotBlank()) {
                     Text(
@@ -417,8 +419,8 @@ private fun NotificationBanner(n: IncomingNotification, preview: Boolean, onOpen
                     Text(n.text, color = Color(0xFFD2D2D8), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                Text("Notification", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Tap to view", color = Dim, fontSize = 15.sp)
+                Text(T("Notification"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(T("Tap to view"), color = Dim, fontSize = 15.sp)
             }
         }
         Spacer(Modifier.width(12.dp))

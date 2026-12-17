@@ -1,6 +1,11 @@
 package app.nightstand.data
 
-data class City(val name: String, val zone: String, val lat: Double, val lon: Double)
+import app.nightstand.i18n.T
+
+data class City(val name: String, val zone: String, val lat: Double, val lon: Double) {
+    /** The name to show: stored in English so settings survive a language change. */
+    val label: String get() = T(name)
+}
 
 object Cities {
     val all: List<City> = listOf(
@@ -57,4 +62,11 @@ object Cities {
     )
 
     fun byName(name: String): City? = all.firstOrNull { it.name == name }
+
+    /** "Search" matching in the picker, so typing 伦敦 finds London. */
+    fun search(query: String): List<City> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        return all.filter { it.name.contains(q, ignoreCase = true) || it.label.contains(q) }
+    }
 }

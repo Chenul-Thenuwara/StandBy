@@ -1,0 +1,5 @@
+{
+  "packs": [
+    { "code": "ja", "name": "日本語", "url": "ja.example.json" }
+  ]
+}

@@ -1,5 +1,9 @@
 <div align="center">
 
+> **简体中文版**：内置中文、中英一键切换、支持在线下载其他语言包 → [README-zh.md](README-zh.md)
+>
+> Chinese edition: built-in Simplified Chinese, instant EN/中文 switch, downloadable language packs → [README-zh.md](README-zh.md)
+
 # Nightstand
 
 **A StandBy-style bedside clock for Android.**
